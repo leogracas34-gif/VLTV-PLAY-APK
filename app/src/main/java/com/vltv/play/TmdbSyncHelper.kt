@@ -10,6 +10,7 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import java.net.URLEncoder
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -55,6 +56,11 @@ import kotlinx.coroutines.coroutineScope
  *
  * 4. O diagnóstico (ultimoDiagnostico) continua sendo calculado, mas o
  *    Toast que mostrava ele na tela foi removido do HomeActivity.
+ *
+ * 5. ✅ NOVO (homônimos): mesma trava do backend (syncEngine.js). Título que
+ *    entrou no catálogo mais de 30 dias ANTES do lançamento do título do TMDB
+ *    não ganha selo de Novidade/Top 10 (ex.: "Avatar" antigo x "Avatar" novo).
+ *    Nome com ano ("Street Fighter (1994)") só casa com ano próximo.
  */
 object TmdbSyncHelper {
 
@@ -127,7 +133,7 @@ object TmdbSyncHelper {
             var rankFilme = 1
             for (item in filmesAtualidade) {
                 if (rankFilme > 10) break
-                val id = encontrarVod(db, item, idsVodUsados) ?: continue
+                val id = acharVod(db, item, idsVodUsados) ?: continue
                 idsVodUsados.add(id)
                 db.streamDao().updateVodTop10(id, rankFilme)
                 filmesAchados++
@@ -136,7 +142,7 @@ object TmdbSyncHelper {
             // 2) Netflix preenche só os slots que sobraram
             for (item in ranking.filmes) {
                 if (rankFilme > 10) break
-                val id = encontrarVod(db, item.item, idsVodUsados) ?: continue
+                val id = acharVod(db, item.item, idsVodUsados) ?: continue
                 idsVodUsados.add(id)
                 db.streamDao().updateVodTop10(id, rankFilme)
                 filmesAchados++
@@ -146,7 +152,7 @@ object TmdbSyncHelper {
             var rankSerie = 1
             for (item in seriesAtualidade) {
                 if (rankSerie > 10) break
-                val id = encontrarSerie(db, item, idsSeriesUsados) ?: continue
+                val id = acharSerie(db, item, idsSeriesUsados) ?: continue
                 idsSeriesUsados.add(id)
                 db.streamDao().updateSeriesTop10(id, rankSerie)
                 seriesAchadas++
@@ -154,7 +160,7 @@ object TmdbSyncHelper {
             }
             for (item in ranking.series) {
                 if (rankSerie > 10) break
-                val id = encontrarSerie(db, item.item, idsSeriesUsados) ?: continue
+                val id = acharSerie(db, item.item, idsSeriesUsados) ?: continue
                 idsSeriesUsados.add(id)
                 db.streamDao().updateSeriesTop10(id, rankSerie)
                 seriesAchadas++
@@ -207,14 +213,14 @@ object TmdbSyncHelper {
             for (item in filmesNovos) {
                 val ano = item.releaseDate.take(4).toIntOrNull() ?: 0
                 if (ano < NOVIDADE_ANO_MIN) continue
-                val id = encontrarVod(db, item, emptySet())
+                val id = acharVod(db, item, emptySet())
                 if (id != null) { db.streamDao().updateVodNovidade(id, item.releaseDate); filmesAchados++ }
             }
 
             for (item in seriesNovas) {
                 val ano = item.releaseDate.take(4).toIntOrNull() ?: 0
                 if (ano < NOVIDADE_ANO_MIN) continue
-                val id = encontrarSerie(db, item, emptySet())
+                val id = acharSerie(db, item, emptySet())
                 if (id != null) { db.streamDao().updateSeriesNovidade(id, item.releaseDate); seriesAchadas++ }
             }
         }
@@ -395,23 +401,24 @@ object TmdbSyncHelper {
     // MATCHING — 4 estratégias em cascata para VOD
     // ─────────────────────────────────────────────────────────────────────────
     private fun encontrarVod(db: AppDatabase, item: TmdbItem, excluir: Set<Int>): Int? {
+        val ano = item.releaseDate.take(4).toIntOrNull() ?: 0
         item.tmdbId?.let { tmdbId ->
             queryVodByTmdbId(db, tmdbId, excluir)?.let { return it }
         }
         if (item.tituloOrig.length >= 3) {
-            val id = queryVodMultiPattern(db, wordBoundaryPatterns(item.tituloOrig), excluir)
+            val id = queryVodMultiPattern(db, wordBoundaryPatterns(item.tituloOrig), excluir, ano)
             if (id != null) return id
         }
         if (item.tituloPt.length >= 4) {
-            val id = queryVodMultiPattern(db, wordBoundaryPatterns(item.tituloPt, acentoCuringa = true), excluir)
+            val id = queryVodMultiPattern(db, wordBoundaryPatterns(item.tituloPt, acentoCuringa = true), excluir, ano)
             if (id != null) return id
         }
         palavraMaisLonga(item.tituloOrig)?.let { p ->
-            val id = queryVodMultiPattern(db, wordBoundaryPatterns(p), excluir)
+            val id = queryVodMultiPattern(db, wordBoundaryPatterns(p), excluir, ano)
             if (id != null) return id
         }
         palavraMaisLonga(item.tituloPt)?.let { p ->
-            val id = queryVodMultiPattern(db, wordBoundaryPatterns(p, acentoCuringa = true), excluir)
+            val id = queryVodMultiPattern(db, wordBoundaryPatterns(p, acentoCuringa = true), excluir, ano)
             if (id != null) return id
         }
         return null
@@ -421,26 +428,84 @@ object TmdbSyncHelper {
     // MATCHING — 4 estratégias em cascata para SÉRIE
     // ─────────────────────────────────────────────────────────────────────────
     private fun encontrarSerie(db: AppDatabase, item: TmdbItem, excluir: Set<Int>): Int? {
+        val ano = item.releaseDate.take(4).toIntOrNull() ?: 0
         item.tmdbId?.let { tmdbId ->
             querySerieByTmdbId(db, tmdbId, excluir)?.let { return it }
         }
         if (item.tituloOrig.length >= 3) {
-            val id = querySerieMultiPattern(db, wordBoundaryPatterns(item.tituloOrig), excluir)
+            val id = querySerieMultiPattern(db, wordBoundaryPatterns(item.tituloOrig), excluir, ano)
             if (id != null) return id
         }
         if (item.tituloPt.length >= 4) {
-            val id = querySerieMultiPattern(db, wordBoundaryPatterns(item.tituloPt, acentoCuringa = true), excluir)
+            val id = querySerieMultiPattern(db, wordBoundaryPatterns(item.tituloPt, acentoCuringa = true), excluir, ano)
             if (id != null) return id
         }
         palavraMaisLonga(item.tituloOrig)?.let { p ->
-            val id = querySerieMultiPattern(db, wordBoundaryPatterns(p), excluir)
+            val id = querySerieMultiPattern(db, wordBoundaryPatterns(p), excluir, ano)
             if (id != null) return id
         }
         palavraMaisLonga(item.tituloPt)?.let { p ->
-            val id = querySerieMultiPattern(db, wordBoundaryPatterns(p, acentoCuringa = true), excluir)
+            val id = querySerieMultiPattern(db, wordBoundaryPatterns(p, acentoCuringa = true), excluir, ano)
             if (id != null) return id
         }
         return null
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // TRAVA CONTRA FILME/SÉRIE HOMÔNIMO (igual à do backend, syncEngine.js)
+    //
+    // O casamento com o TMDB é feito pelo NOME. Sem a trava, um lançamento novo
+    // de mesmo nome ("Avatar", "Blade Runner 2049") marcava o título ANTIGO do
+    // catálogo com selo de Novidade/Top 10 e a data de lançamento do novo.
+    //
+    // Regra: um título não pode ter entrado no painel ANTES de ser lançado.
+    //  - Filme: se "added" é mais de 30 dias anterior ao lançamento do TMDB,
+    //    são títulos diferentes.
+    //  - Série: só existe "last_modified" (última atualização). Se é mais de 30
+    //    dias anterior à estreia, também não pode ser o mesmo título.
+    //  - Sem data (de um lado ou do outro): comportamento de sempre.
+    // Além disso, se o nome no catálogo traz um ano ("Street Fighter (1994)"),
+    // ele só casa com título do TMDB de até 1 ano de diferença.
+    // ─────────────────────────────────────────────────────────────────────────
+    private const val FOLGA_ANTES_DO_LANCAMENTO_S = 30L * 24 * 3600
+
+    private val REGEX_ANO_NO_NOME = Regex("""(?:^|[\s(\[])((?:19|20)\d{2})(?=$|[\s)\]])""")
+
+    private fun anoNoNome(nome: String?): Int =
+        REGEX_ANO_NO_NOME.find(nome ?: "")?.groupValues?.get(1)?.toIntOrNull() ?: 0
+
+    private fun lancamentoEmSegundos(data: String): Long? {
+        val d = data.take(10)
+        if (d.length < 10) return null
+        return try {
+            val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            fmt.timeZone = TimeZone.getTimeZone("UTC")
+            fmt.parse(d)?.time?.div(1000)
+        } catch (e: Exception) { null }
+    }
+
+    private fun entrouAntesDoLancamento(db: AppDatabase, id: Int, item: TmdbItem, serie: Boolean): Boolean {
+        val lancamento = lancamentoEmSegundos(item.releaseDate) ?: return false
+        val sql = if (serie) "SELECT last_modified FROM series_streams WHERE series_id = ?"
+                  else "SELECT added FROM vod_streams WHERE stream_id = ?"
+        val cursor = db.openHelper.readableDatabase.query(sql, arrayOf(id.toString()))
+        var ref = 0L
+        if (cursor.moveToFirst()) ref = cursor.getLong(0)
+        cursor.close()
+        if (ref == 0L) return false
+        return ref + FOLGA_ANTES_DO_LANCAMENTO_S < lancamento
+    }
+
+    // Igual a encontrarVod, mas devolve null quando o filme achado é de outra época.
+    private fun acharVod(db: AppDatabase, item: TmdbItem, excluir: Set<Int>): Int? {
+        val id = encontrarVod(db, item, excluir) ?: return null
+        return if (entrouAntesDoLancamento(db, id, item, serie = false)) null else id
+    }
+
+    // Igual a encontrarSerie, mas devolve null quando a série achada é de outra época.
+    private fun acharSerie(db: AppDatabase, item: TmdbItem, excluir: Set<Int>): Int? {
+        val id = encontrarSerie(db, item, excluir) ?: return null
+        return if (entrouAntesDoLancamento(db, id, item, serie = true)) null else id
     }
 
     private fun queryVodByTmdbId(db: AppDatabase, tmdbId: Int, excluir: Set<Int>): Int? {
@@ -474,37 +539,55 @@ object TmdbSyncHelper {
     private fun queryVodMultiPattern(
         db: AppDatabase,
         patterns: List<String>,
-        excluir: Set<Int>
+        excluir: Set<Int>,
+        ano: Int = 0
     ): Int? {
         if (patterns.isEmpty()) return null
         val placeholders = patterns.joinToString(" OR ") { "name LIKE ?" }
-        val sql = "SELECT stream_id FROM vod_streams WHERE ($placeholders) ORDER BY LENGTH(name) ASC LIMIT 20"
+        val sql = "SELECT stream_id, name FROM vod_streams WHERE ($placeholders) ORDER BY LENGTH(name) ASC LIMIT 20"
         val cursor = db.openHelper.readableDatabase.query(sql, patterns.toTypedArray())
         var resultado: Int? = null
+        var semAnoNoNome: Int? = null
         while (cursor.moveToNext()) {
             val id = cursor.getInt(0)
-            if (!excluir.contains(id)) { resultado = id; break }
+            if (excluir.contains(id)) continue
+            val anoNome = anoNoNome(cursor.getString(1))
+            if (ano != 0 && anoNome != 0) {
+                // ano bate (tolerância de 1): é esse. Ano diferente no nome: é outro filme.
+                if (kotlin.math.abs(anoNome - ano) <= 1) { resultado = id; break }
+                continue
+            }
+            if (semAnoNoNome == null) semAnoNoNome = id
         }
         cursor.close()
-        return resultado
+        return resultado ?: semAnoNoNome
     }
 
     private fun querySerieMultiPattern(
         db: AppDatabase,
         patterns: List<String>,
-        excluir: Set<Int>
+        excluir: Set<Int>,
+        ano: Int = 0
     ): Int? {
         if (patterns.isEmpty()) return null
         val placeholders = patterns.joinToString(" OR ") { "name LIKE ?" }
-        val sql = "SELECT series_id FROM series_streams WHERE ($placeholders) ORDER BY LENGTH(name) ASC LIMIT 20"
+        val sql = "SELECT series_id, name FROM series_streams WHERE ($placeholders) ORDER BY LENGTH(name) ASC LIMIT 20"
         val cursor = db.openHelper.readableDatabase.query(sql, patterns.toTypedArray())
         var resultado: Int? = null
+        var semAnoNoNome: Int? = null
         while (cursor.moveToNext()) {
             val id = cursor.getInt(0)
-            if (!excluir.contains(id)) { resultado = id; break }
+            if (excluir.contains(id)) continue
+            val anoNome = anoNoNome(cursor.getString(1))
+            if (ano != 0 && anoNome != 0) {
+                // ano bate (tolerância de 1): é esse. Ano diferente no nome: é outro filme.
+                if (kotlin.math.abs(anoNome - ano) <= 1) { resultado = id; break }
+                continue
+            }
+            if (semAnoNoNome == null) semAnoNoNome = id
         }
         cursor.close()
-        return resultado
+        return resultado ?: semAnoNoNome
     }
 
     // ─────────────────────────────────────────────────────────────────────────
