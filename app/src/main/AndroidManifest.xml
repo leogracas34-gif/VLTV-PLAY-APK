@@ -130,14 +130,14 @@
         <activity android:name=".NovidadesActivity" android:screenOrientation="portrait" android:exported="false" />
         <activity android:name=".EditProfileActivity" />
         <activity android:name=".TmdbDetailsActivity" />
-        <activity android:name=".SeriesEpisodesActivity" />
+        <activity android:name=".SeriesEpisodesActivity" android:screenOrientation="portrait" />
         <activity android:name=".KidsDownloadsActivity" android:exported="false" />
         <activity android:name=".KidsSeriesEpisodesActivity" android:exported="false" />
         <activity android:name=".KidsMovieDownloadActivity" android:exported="false" />
 
         <!-- Tela dedicada de gerenciamento de download de um filme
              (equivalente à SeriesEpisodesActivity, mas para filme avulso) -->
-        <activity android:name=".MovieDownloadActivity" android:screenOrientation="unspecified" android:exported="false" />
+        <activity android:name=".MovieDownloadActivity" android:screenOrientation="portrait" android:exported="false" />
 
         <!-- Serviço de foreground que mantém os downloads do
              Media3 rodando em segundo plano com notificação -->
