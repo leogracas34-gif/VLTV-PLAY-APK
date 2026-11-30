@@ -49,6 +49,15 @@ class VLTVApplication : Application() {
             e.printStackTrace()
         }
 
+        // ✅ Troca de painel (login migrado de uma lâmina para outra): enquanto o app está aberto, confere
+        // com o gateway em qual painel o cliente está. Se mudou, apaga a lista do painel antigo e baixa a
+        // do novo sozinho — igual ao painel.js da LG/Samsung. Ver PainelVigia.kt.
+        try {
+            PainelVigia.iniciar(this)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+
         // ── 1. Pré-carrega dados do banco para memória ────────────────────────
         // Isso roda em background (IO thread) assim que o app inicia.
         // Quando a HomeActivity abrir (alguns milissegundos depois),

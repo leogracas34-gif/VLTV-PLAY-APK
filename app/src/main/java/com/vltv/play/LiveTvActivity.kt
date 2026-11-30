@@ -608,6 +608,7 @@ class LiveTvActivity : AppCompatActivity() {
 
     private fun reconectarCanal() {
         if (religarPendente) return
+        PainelVigia.aoFalhaDeVideo()   // pode ser login migrado de painel: confere na hora
         handler.removeCallbacks(vigiaTravamento)
         if (canalAtual == null) return
         if (tentativasSeguidas >= MAX_RECONEXOES_CANAL) {

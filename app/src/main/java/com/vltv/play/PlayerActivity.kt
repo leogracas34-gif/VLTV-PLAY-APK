@@ -1269,6 +1269,7 @@ class PlayerActivity : AppCompatActivity() {
     // Conexão perdida (erro ou travamento): repete o mesmo endereço quase na hora; na 2ª falha seguida troca a extensão.
     private fun reconectarOnline() {
         if (religarPendente) return
+        PainelVigia.aoFalhaDeVideo()   // pode ser login migrado de painel: confere na hora
         handler.removeCallbacks(vigiaTravamento)
         if (streamType == "movie" || streamType == "series") {
             val pos = player?.currentPosition ?: 0L
