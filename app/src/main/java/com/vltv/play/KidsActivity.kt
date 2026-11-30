@@ -341,7 +341,10 @@ class KidsActivity : AppCompatActivity() {
         // nunca a tela de downloads do perfil adulto. Injetado
         // dinamicamente ao lado do botão de busca, sem precisar de
         // nenhum id novo no activity_kids.xml.
-        adicionarBotaoDownloadsKids()
+        // Na TV não há download (igual ao perfil adulto): o botão nem é criado.
+        if (!isTelevisionDevice()) {
+            adicionarBotaoDownloadsKids()
+        }
 
         // ── Fechar busca ──────────────────────────────────────────────────
         findViewById<TextView>(R.id.btnCloseSearch).setOnClickListener { fecharBusca() }
