@@ -159,7 +159,9 @@ object LicencaHomeHelper {
                     bottomToBottom = headerId
                     endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
                     // 18dp de margem do cabeçalho + 40dp do botão de Downloads + 10dp de respiro
-                    marginEnd = (68 * dp).toInt()
+                    // Na TV (topo igual ao da LG) ficam hora/vencimento, perfil e engrenagem
+                    // à direita; a pílula fica à esquerda deles.
+                    marginEnd = if (activity.findViewById<View>(R.id.tvBtnConfig) != null) (330 * dp).toInt() else (68 * dp).toInt()
                 }
             }
             layout.addView(pilula)

@@ -341,8 +341,11 @@ class HomeActivity : AppCompatActivity() {
             // sozinho, sem polling, toda vez que a tabela "downloads" muda.
             if (!isTelevisionDevice()) observarBadgeDownloads()
 
-            adicionarWordmarkVLTV()
-            ajustarHeaderParaStatusBar()
+            // Na TV o topo novo (igual ao da LG) já tem a logo; sem isso o nome aparecia duplicado.
+            if (!TvHomeChrome.layoutDeTv(this)) {
+                adicionarWordmarkVLTV()
+                ajustarHeaderParaStatusBar()
+            }
 
             if (ContentRepository.pronto) {
                 popularTelaDoRepositorio()
@@ -2866,6 +2869,7 @@ class HomeActivity : AppCompatActivity() {
         // ✅ Licença do app (igual à LG): vigia a validade e mostra o aviso de
         // teste acabando / lista vencendo. Ver LicencaHomeHelper.kt.
         binding.headerLayout?.id?.let { LicencaHomeHelper.conferir(this, binding.root, it) }
+        TvHomeChrome.aplicar(this, currentProfile, currentProfileIcon)
         atualizarConfigSelos()
         iniciarVigiaDestaque()
         try {
@@ -3023,7 +3027,7 @@ class HomeActivity : AppCompatActivity() {
                 if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && event.action == KeyEvent.ACTION_DOWN) {
                     binding.cardMovies.requestFocus(); true
                 } else if (keyCode == KeyEvent.KEYCODE_DPAD_UP && event.action == KeyEvent.ACTION_DOWN) {
-                    binding.bannerViewPager?.requestFocus(); true
+                    focarAcimaDosBotoesTv(); true
                 } else false
             }
             binding.cardMovies.setOnKeyListener { _, keyCode, event ->
@@ -3032,7 +3036,7 @@ class HomeActivity : AppCompatActivity() {
                 } else if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && event.action == KeyEvent.ACTION_DOWN) {
                     binding.cardSeries.requestFocus(); true
                 } else if (keyCode == KeyEvent.KEYCODE_DPAD_UP && event.action == KeyEvent.ACTION_DOWN) {
-                    binding.bannerViewPager?.requestFocus(); true
+                    focarAcimaDosBotoesTv(); true
                 } else false
             }
             binding.cardSeries.setOnKeyListener { _, keyCode, event ->
@@ -3041,12 +3045,19 @@ class HomeActivity : AppCompatActivity() {
                 } else if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && event.action == KeyEvent.ACTION_DOWN) {
                     true // TV: sem Downloads à direita, o foco fica em Séries
                 } else if (keyCode == KeyEvent.KEYCODE_DPAD_UP && event.action == KeyEvent.ACTION_DOWN) {
-                    binding.bannerViewPager?.requestFocus(); true
+                    focarAcimaDosBotoesTv(); true
                 } else false
             }
         }
 
         setupBannerFocusParaTv()
+    }
+
+    // TV: ao apertar "para cima" nos botões grandes, tenta o banner; se ele não pegar o
+    // foco, vai para o perfil/engrenagem do topo (igual à LG).
+    private fun focarAcimaDosBotoesTv() {
+        if (binding.bannerViewPager?.requestFocus() == true) return
+        findViewById<View>(R.id.tvBtnPerfil)?.requestFocus()
     }
 
     private fun setupBannerFocusParaTv() {
@@ -3096,6 +3107,8 @@ class HomeActivity : AppCompatActivity() {
             pager.setOnKeyListener { _, keyCode, event ->
                 if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && event.action == KeyEvent.ACTION_DOWN) {
                     destinoAbaixo.requestFocus(); true
+                } else if (keyCode == KeyEvent.KEYCODE_DPAD_UP && event.action == KeyEvent.ACTION_DOWN) {
+                    findViewById<View>(R.id.tvBtnPerfil)?.requestFocus() ?: false
                 } else false
             }
         }

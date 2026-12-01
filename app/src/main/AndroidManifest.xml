@@ -124,6 +124,7 @@
             android:windowSoftInputMode="adjustNothing" />
 
         <activity android:name=".SettingsActivity" android:banner="@mipmap/ic_launcher" android:screenOrientation="unspecified" />
+        <activity android:name=".SettingsTvActivity" android:banner="@mipmap/ic_launcher" android:screenOrientation="sensorLandscape" />
         <activity android:name=".DownloadsActivity" android:banner="@mipmap/ic_launcher" android:screenOrientation="unspecified" />
         <activity android:name=".KidsActivity" android:banner="@mipmap/ic_launcher" android:screenOrientation="unspecified" android:exported="false" />
         <activity android:name=".ProfilesActivity" android:exported="false" android:screenOrientation="unspecified" android:theme="@style/Theme.AppCompat.NoActionBar" />
