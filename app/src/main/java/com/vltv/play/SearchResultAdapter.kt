@@ -32,7 +32,7 @@ class SearchResultAdapter(
 
         // Usando o campo iconUrl que definimos no SearchResultItem
         Glide.with(holder.itemView.context)
-            .load(item.iconUrl)
+            .loadCapa(item.iconUrl)
             .placeholder(R.mipmap.ic_launcher)
             .error(R.mipmap.ic_launcher)
             .diskCacheStrategy(DiskCacheStrategy.ALL) // Cache para ser mais rápido

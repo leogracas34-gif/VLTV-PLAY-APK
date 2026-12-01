@@ -159,7 +159,7 @@ class HomeRowAdapter(
 
         Glide.with(context)
             .asBitmap()
-            .load(item.streamIcon)
+            .loadCapa(item.streamIcon)
             .format(DecodeFormat.PREFER_RGB_565)
             .override(larguraPoster, alturaPoster)
             .diskCacheStrategy(DiskCacheStrategy.ALL)

@@ -820,7 +820,7 @@ class VodActivity : AppCompatActivity() {
             h.imgLogo.visibility = View.INVISIBLE
 
             Glide.with(h.itemView.context)
-                .load(item.icon)
+                .loadCapa(item.icon)
                 .format(DecodeFormat.PREFER_ARGB_8888)
                 .override(240, 360)
                 .diskCacheStrategy(DiskCacheStrategy.ALL)

@@ -845,7 +845,7 @@ class SeriesActivity : AppCompatActivity() {
             holder.itemView.findViewById<View?>(R.id.imgDownload)?.visibility = View.GONE
 
             Glide.with(holder.itemView.context)
-                .load(item.icon)
+                .loadCapa(item.icon)
                 .format(DecodeFormat.PREFER_ARGB_8888)
                 .override(240, 360)
                 .diskCacheStrategy(DiskCacheStrategy.ALL)
