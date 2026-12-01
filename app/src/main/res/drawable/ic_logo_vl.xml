@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo "VL" da LG/Samsung (mesmo desenho do SVG da LG), em vetor. Cores fixas da marca. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="72dp"
+    android:height="47dp"
+    android:viewportWidth="1060"
+    android:viewportHeight="690">
+    <group android:translateX="-270" android:translateY="-185">
+        <path android:fillColor="#F2ADB2" android:pathData="M352,198L530,200L490,298Z"/>
+        <path android:fillColor="#4D0F16" android:pathData="M352,198L490,298L700,525L560,450L470,412Z"/>
+        <path android:fillColor="#C4636B" android:pathData="M490,298L530,200L700,525L560,450Z"/>
+        <path android:fillColor="#5D151C" android:pathData="M280,413C420,418 560,455 650,525L714,570L714,862C682,766 598,612 470,496C396,444 340,425 280,413Z"/>
+        <path android:fillColor="#B05058" android:pathData="M280,413C420,418 560,455 650,525L714,570L714,720C690,640 620,560 520,482C440,440 350,420 280,413Z"/>
+        <path android:fillColor="#F2ADB2" android:pathData="M900,198L1078,198L940,288Z"/>
+        <path android:fillColor="#A94D55" android:pathData="M900,198L940,288L712,862L714,560Z"/>
+        <path android:fillColor="#4B0E15" android:pathData="M940,288L1078,198L712,862Z"/>
+        <path android:strokeColor="#B2E58B92" android:strokeWidth="2" android:pathData="M940,288L712,862"/>
+        <path android:fillColor="#5A161D" android:pathData="M1000,413L1008,735L935,790L935,530Z"/>
+        <path android:fillColor="#7A2229" android:pathData="M935,530L868,650L868,790L935,790Z"/>
+        <path android:fillColor="#3E0B11" android:pathData="M868,790L815,862L940,862L940,792Z"/>
+        <path android:fillColor="#B9555D" android:pathData="M940,792L1004,727L1316,722L1235,792Z"/>
+        <path android:fillColor="#6A1B22" android:pathData="M940,792L1235,792L1313,862L815,862Z"/>
+        <path android:fillColor="#3A0A10" android:pathData="M1316,722L1320,860L1235,792Z"/>
+        <path android:strokeColor="#8CF3B3B8" android:strokeWidth="2.5" android:pathData="M1004,727L1316,722"/>
+    </group>
+</vector>
