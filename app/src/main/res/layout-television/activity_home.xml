@@ -6,41 +6,29 @@
     android:layout_height="match_parent"
     android:background="#0A0A0C">
 
-    <!-- HEADER FLUTUANTE — mesmos ids do celular; visibilidade
-         controlada 100% via Kotlin. Agora com o botão de Downloads
-         embutido no canto direito (mesmo id/tipo cardDownloads de
-         antes, só que reposicionado — nenhuma mudança no Kotlin). -->
+    <!-- HEADER FLUTUANTE — igual ao topo da LG/Samsung: logo à esquerda;
+         hora/data, vencimento, perfil e configurações à direita.
+         Mesmo id headerLayout de antes (a pílula de licença se ancora nele). -->
     <LinearLayout
         android:id="@+id/headerLayout"
         android:layout_width="match_parent"
-        android:layout_height="64dp"
+        android:layout_height="72dp"
         android:orientation="horizontal"
-        android:paddingStart="24dp"
-        android:paddingEnd="18dp"
+        android:paddingStart="32dp"
+        android:paddingEnd="32dp"
         android:gravity="center_vertical"
         android:background="@drawable/bg_header_gradient"
         android:elevation="20dp"
         android:translationZ="20dp"
         app:layout_constraintTop_toTopOf="parent">
 
-        <!-- Logo no estilo da LG: VLTV em branco, PLAY em vermelho -->
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="VLTV"
-            android:textColor="#F5F5F7"
-            android:textSize="22sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.06"/>
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
-            android:text="PLAY"
-            android:textColor="#FF4B55"
-            android:textSize="22sp"
-            android:textStyle="bold"
-            android:letterSpacing="0.06"/>
+        <ImageView
+            android:id="@+id/tvLogoVl"
+            android:layout_width="56dp"
+            android:layout_height="36dp"
+            android:src="@drawable/ic_logo_vl"
+            android:scaleType="fitStart"
+            android:contentDescription="VLTV Play"/>
 
         <TextView
             android:id="@+id/tvHeaderTitle"
@@ -61,29 +49,91 @@
 
         <View android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1"/>
 
-        <androidx.cardview.widget.CardView
-            android:id="@+id/cardDownloads"
+        <!-- Hora/data e vencimento (como o .conta da LG) -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="end"
+            android:layout_marginEnd="16dp">
+            <TextView
+                android:id="@+id/tvHoraHome"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#9C9CA8"
+                android:textSize="13sp"
+                android:maxLines="1"/>
+            <TextView
+                android:id="@+id/tvVencimentoHome"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="#9C9CA8"
+                android:textSize="12sp"
+                android:maxLines="1"/>
+        </LinearLayout>
+
+        <!-- Perfil (avatar + seta), como o .btn-perfil da LG -->
+        <LinearLayout
+            android:id="@+id/tvBtnPerfil"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="6dp"
+            android:paddingEnd="12dp"
+            android:layout_marginEnd="10dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:nextFocusRight="@id/tvBtnConfig"
+            android:nextFocusDown="@id/cardLiveTv"
+            android:contentDescription="Trocar de perfil"
+            android:background="@drawable/bg_tv_btn_pill">
+            <ImageView
+                android:id="@+id/ivPerfilMini"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:scaleType="centerCrop"
+                android:src="@drawable/ic_profile_placeholder"/>
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="▾"
+                android:textColor="#F5F5F7"
+                android:textSize="13sp"/>
+        </LinearLayout>
+
+        <!-- Configurações (engrenagem), como o .btn-engrenagem da LG -->
+        <FrameLayout
+            android:id="@+id/tvBtnConfig"
             android:layout_width="40dp"
             android:layout_height="40dp"
             android:clickable="true"
             android:focusable="true"
-            app:cardCornerRadius="20dp"
+            android:nextFocusLeft="@id/tvBtnPerfil"
+            android:nextFocusDown="@id/cardSeries"
+            android:contentDescription="Configurações"
+            android:background="@drawable/bg_tv_btn_round">
+            <ImageView
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:src="@drawable/ic_settings"
+                android:importantForAccessibility="no"/>
+        </FrameLayout>
+
+        <!-- Downloads: não existe na TV (igual à LG). Mantido invisível só porque
+             a HomeActivity e o layout do celular usam este id. -->
+        <androidx.cardview.widget.CardView
+            android:id="@+id/cardDownloads"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:visibility="gone"
+            android:focusable="false"
+            android:clickable="false"
             app:cardElevation="0dp"
-            app:cardBackgroundColor="#00000000"
-            app:rippleColor="#66C1443B">
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:orientation="vertical"
-                android:gravity="center"
-                android:background="@drawable/bg_icon_button_header">
-                <ImageView
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:src="@drawable/ic_download_box_premium"
-                    android:contentDescription="Downloads"/>
-            </LinearLayout>
-        </androidx.cardview.widget.CardView>
+            app:cardBackgroundColor="#00000000"/>
 
     </LinearLayout>
 
@@ -96,7 +146,7 @@
         android:clipToPadding="false"
         android:overScrollMode="never"
         app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintBottom_toTopOf="@id/bottomNavigation">
+        app:layout_constraintBottom_toTopOf="@id/tvFooter">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -738,22 +788,55 @@
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
-    <!-- BOTTOM NAVIGATION — mantida e navegável por D-pad, conforme
-         decidido: cada item já é focusable por padrão no Material
-         BottomNavigationView, só precisa garantir que o Kotlin trata
-         DPAD_CENTER/ENTER como clique (normalmente já funciona nativo). -->
-    <com.google.android.material.bottomnavigation.BottomNavigationView
-        android:id="@+id/bottomNavigation"
+    <!-- RODAPÉ — igual ao da LG/Samsung: "Listas" à esquerda, "Sair" à direita.
+         Substitui o menu de baixo (Início/Buscar/Novidades/Perfil) na TV. -->
+    <LinearLayout
+        android:id="@+id/tvFooter"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_bottom_nav"
-        android:focusable="true"
-        android:focusableInTouchMode="false"
-        app:itemIconTint="@drawable/bottom_nav_tint"
-        app:itemTextColor="@drawable/bottom_nav_tint"
-        app:menu="@menu/bottom_nav_menu"
-        app:labelVisibilityMode="labeled"
-        app:layout_constraintBottom_toBottomOf="parent"/>
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="32dp"
+        android:paddingEnd="32dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="10dp"
+        android:background="#0A0A0C"
+        app:layout_constraintBottom_toBottomOf="parent">
+
+        <TextView
+            android:id="@+id/tvBtnListas"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp"
+            android:text="Listas"
+            android:textColor="#9C9CA8"
+            android:textSize="13sp"
+            android:clickable="true"
+            android:focusable="true"
+            android:nextFocusRight="@id/tvBtnSair"
+            android:background="@drawable/bg_tv_btn_discreto"/>
+
+        <View android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1"/>
+
+        <TextView
+            android:id="@+id/tvBtnSair"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp"
+            android:text="Sair"
+            android:textColor="#9C9CA8"
+            android:textSize="13sp"
+            android:clickable="true"
+            android:focusable="true"
+            android:nextFocusLeft="@id/tvBtnListas"
+            android:background="@drawable/bg_tv_btn_discreto"/>
+    </LinearLayout>
 
     <!-- ✅ NOVO: camada decorativa de tema sazonal — ver overlay_tema_decorativo.xml -->
     <include
