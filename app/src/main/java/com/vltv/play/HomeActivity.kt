@@ -2982,14 +2982,18 @@ class HomeActivity : AppCompatActivity() {
         }
         val cards = listOfNotNull(binding.cardLiveTv, binding.cardMovies, binding.cardSeries, binding.cardDownloads)
             .filter { !(isTelevisionDevice() && it.id == R.id.cardDownloads) }
+        // TV (layout igual ao da LG): o botão cresce 3% junto com o anel de brilho que fica em volta dele.
+        val layoutLg = TvHomeChrome.layoutDeTv(this)
+        val escalaFoco = if (layoutLg) 1.03f else 1.08f
         cards.forEach { card ->
             card.isFocusable = true
             card.isClickable = true
+            val alvoEscala: View = if (layoutLg) ((card.parent as? View) ?: card) else card
             card.setOnFocusChangeListener { _, hasFocus ->
                 if (hasFocus) {
-                    card.animate().scaleX(1.08f).scaleY(1.08f).translationZ(10f).setDuration(200).start()
+                    alvoEscala.animate().scaleX(escalaFoco).scaleY(escalaFoco).translationZ(10f).setDuration(200).start()
                 } else {
-                    card.animate().scaleX(1f).scaleY(1f).translationZ(0f).setDuration(200).start()
+                    alvoEscala.animate().scaleX(1f).scaleY(1f).translationZ(0f).setDuration(200).start()
                 }
             }
             card.setOnClickListener {
@@ -3062,6 +3066,16 @@ class HomeActivity : AppCompatActivity() {
 
     private fun setupBannerFocusParaTv() {
         if (!isTelevisionDevice()) return
+
+        // Layout igual ao da LG: banner e "Destaque da semana" ficam lado a lado, acima dos botões.
+        // Aqui o Android acha o vizinho pela posição na tela (direita = destaque, baixo = botões),
+        // então não forçamos nenhum destino nem aumentamos o card; o brilho vermelho do foco
+        // é desenhado pelo TvHomeChrome.
+        if (TvHomeChrome.layoutDeTv(this)) {
+            binding.cardFeaturedBanner?.isFocusable = true
+            binding.cardGameBanner?.isFocusable = true
+            return
+        }
 
         binding.cardFeaturedBanner?.let { featured ->
             featured.isFocusable = true
@@ -3277,6 +3291,11 @@ class HomeActivity : AppCompatActivity() {
             private val imgLogo: ImageView   = itemView.findViewById(R.id.imgBannerLogo)
             private val btnPlay: View        = itemView.findViewById(R.id.btnBannerPlay)
             private val btnInfo: View?       = try { itemView.findViewById(R.id.btnBannerInfo) } catch (e: Exception) { null }
+
+            init {
+                // TV: tamanhos do texto/botão do banner nas medidas da LG (não faz nada no celular)
+                TvHomeChrome.escalarItemBanner(itemView)
+            }
 
             fun bind(item: Any) {
                 bannerRequestId++

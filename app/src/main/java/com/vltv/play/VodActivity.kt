@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.LayoutInflater
@@ -187,7 +188,7 @@ class VodActivity : AppCompatActivity() {
 
         if (this.isTelevisionDevice()) {
             rvCategories.layoutManager = LinearLayoutManager(this, RecyclerView.VERTICAL, false)
-            rvMovies.layoutManager     = GridLayoutManager(this, 5)
+            rvMovies.layoutManager     = GridLayoutManager(this, 6)
             bottomNavigation?.visibility = View.GONE
         } else {
             rvCategories.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
@@ -200,9 +201,12 @@ class VodActivity : AppCompatActivity() {
 
         if (this.isTelevisionDevice()) {
             rvCategories.isFocusable = true
+            TvListaLg.painel(rvCategories, 380f)
             rvCategories.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
             rvMovies.isFocusable = true
             rvMovies.descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+            TvListaLg.painel(rvMovies, null)
+            TvListaLg.fundo(this, R.id.mainRoot)
         } else {
             rvCategories.isFocusable = false
             rvCategories.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
@@ -714,13 +718,24 @@ class VodActivity : AppCompatActivity() {
             val isSel = selectedPos == p
 
             fun aplicarEstiloBase() {
+                if (this@VodActivity.isTelevisionDevice()) {
+                    // TV: lista idêntica à da LG (cores, medidas e foco)
+                    TvListaLg.item(chip, chip, isSel, false)
+                    return
+                }
                 if (isSel) {
                     chip.setBackgroundResource(R.drawable.bg_chip_selected)
                     chip.setTextColor(Color.WHITE)
                 } else {
                     chip.setBackgroundResource(R.drawable.bg_chip_unselected)
-                    chip.setTextColor(chip.context.getColor(R.color.gray_text))
+                    // TV: texto claro em todas as categorias, como na lista da LG
+                    chip.setTextColor(
+                        if (this@VodActivity.isTelevisionDevice()) 0xFFF5F5F7.toInt()
+                        else chip.context.getColor(R.color.gray_text)
+                    )
                 }
+                // TV: a categoria aberta fica em negrito (igual à LG)
+                if (this@VodActivity.isTelevisionDevice()) chip.setTypeface(null, if (isSel) Typeface.BOLD else Typeface.NORMAL)
             }
             aplicarEstiloBase()
 
@@ -730,11 +745,8 @@ class VodActivity : AppCompatActivity() {
             if (isTV) {
                 h.itemView.setOnFocusChangeListener { view, hasFocus ->
                     if (hasFocus) {
-                        chip.setTextColor(Color.WHITE)
-                        chip.setBackgroundResource(R.drawable.bg_chip_focused)
-                        view.animate().scaleX(1.08f).scaleY(1.08f).setDuration(150).start()
+                        TvListaLg.item(chip, chip, isSel, true)
                     } else {
-                        view.animate().scaleX(1f).scaleY(1f).setDuration(150).start()
                         aplicarEstiloBase()
                     }
                 }
@@ -845,8 +857,8 @@ class VodActivity : AppCompatActivity() {
                 } else {
                     // ✅ Só busca se o TMDB não disse "sem logo" nos últimos 7 dias.
                     val semLogoEm = gridCachePrefs.getLong("semlogo_${item.name}", 0L)
-                    val deveBuscar = semLogoEm == 0L ||
-                        System.currentTimeMillis() - semLogoEm > SEM_LOGO_TTL_MS
+                    val deveBuscar = !this@VodActivity.isTelevisionDevice() && (semLogoEm == 0L ||
+                        System.currentTimeMillis() - semLogoEm > SEM_LOGO_TTL_MS)
 
                     if (deveBuscar) {
                         h.job = lifecycleScope.launch(Dispatchers.IO) {
@@ -889,15 +901,8 @@ class VodActivity : AppCompatActivity() {
             h.itemView.setOnClickListener { onItemClick(item) }
 
             if (this@VodActivity.isTelevisionDevice()) {
-                h.itemView.setOnFocusChangeListener { v, hasFocus ->
-                    if (hasFocus) {
-                        v.animate().scaleX(1.08f).scaleY(1.08f).translationZ(16f).setDuration(180).start()
-                        v.findViewById<View>(R.id.viewFocusBorder)?.visibility = View.VISIBLE
-                    } else {
-                        v.animate().scaleX(1f).scaleY(1f).translationZ(0f).setDuration(180).start()
-                        v.findViewById<View>(R.id.viewFocusBorder)?.visibility = View.INVISIBLE
-                    }
-                }
+                TvListaLg.celulaCapa(h.itemView, rvMovies)
+                h.itemView.setOnFocusChangeListener { v, hasFocus -> TvListaLg.focoCapa(v, hasFocus) }
             }
         }
 

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -291,6 +292,9 @@ class LiveTvActivity : AppCompatActivity() {
         progressBar               = findViewById(R.id.progressBar)
         tvCategoryTitle           = findViewById(R.id.tvCategoryTitle)
 
+        // TV: tela igual à da LG (colunas, painéis, fundo e mini tela). Antes dos ConstraintSets.
+        if (this.isTelevisionDevice()) TvListaLg.telaAoVivo(this)
+
         playerCard                = findViewById(R.id.playerCard)
         playerView                = findViewById(R.id.playerView)
         playerLoading             = findViewById(R.id.playerLoading)
@@ -398,6 +402,10 @@ class LiveTvActivity : AppCompatActivity() {
         csExpanded.connect(R.id.playerCard, ConstraintSet.BOTTOM, ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM)
         csExpanded.constrainWidth(R.id.playerCard, ConstraintSet.MATCH_CONSTRAINT)
         csExpanded.constrainHeight(R.id.playerCard, ConstraintSet.MATCH_CONSTRAINT)
+        // Tela cheia ocupa tudo: sem as margens da mini tela da TV.
+        for (lado in intArrayOf(ConstraintSet.START, ConstraintSet.END, ConstraintSet.TOP, ConstraintSet.BOTTOM)) {
+            csExpanded.setMargin(R.id.playerCard, lado, 0)
+        }
     }
 
     @SuppressWarnings("ClickableViewAccessibility")
@@ -1075,33 +1083,62 @@ class LiveTvActivity : AppCompatActivity() {
         }
 
         private fun atualizarEstilo(holder: VH, isSelected: Boolean, hasFocus: Boolean) {
+            if (this@LiveTvActivity.isTelevisionDevice()) {
+                // TV: lista idêntica à da LG (cores, medidas e foco)
+                TvListaLg.item(holder.itemView, holder.tvName, isSelected, hasFocus)
+                holder.viewIndicator?.visibility = View.GONE
+                return
+            }
             when {
                 hasFocus -> {
                     holder.tvName.setTextColor(Color.WHITE)
-                    holder.tvName.textSize = 12.5f
-                    holder.itemView.setBackgroundResource(R.drawable.bg_row_focused)
-                    holder.itemView.animate().scaleX(1.02f).scaleY(1.02f).setDuration(150).start()
-                    holder.viewIndicator?.visibility = View.VISIBLE
-                    holder.viewIndicator?.setBackgroundColor(Color.parseColor("#FFD60A"))
+                    holder.itemView.setBackgroundResource(
+                        if (this@LiveTvActivity.isTelevisionDevice()) R.drawable.bg_chip_focused else R.drawable.bg_row_focused
+                    )
+                    if (this@LiveTvActivity.isTelevisionDevice()) {
+                        // TV: igual à LG — só fundo vermelho com borda branca, sem zoom, sem barrinha
+                        holder.tvName.setTypeface(null, if (isSelected) Typeface.BOLD else Typeface.NORMAL)
+                        holder.viewIndicator?.visibility = View.GONE
+                    } else {
+                        holder.tvName.textSize = 12.5f
+                        holder.itemView.animate().scaleX(1.02f).scaleY(1.02f).setDuration(150).start()
+                        holder.viewIndicator?.visibility = View.VISIBLE
+                        holder.viewIndicator?.setBackgroundColor(Color.parseColor("#FFD60A"))
+                    }
                 }
                 isSelected -> {
                     holder.tvName.setTextColor(Color.WHITE)
-                    holder.tvName.textSize = 12f
-                    holder.itemView.setBackgroundResource(R.drawable.bg_row_selected)
-                    holder.itemView.animate().scaleX(1.0f).scaleY(1.0f).setDuration(150).start()
-                    holder.viewIndicator?.visibility = View.VISIBLE
-                    holder.viewIndicator?.setBackgroundResource(R.drawable.bg_indicator_bar)
+                    holder.itemView.setBackgroundResource(
+                        if (this@LiveTvActivity.isTelevisionDevice()) R.drawable.bg_chip_selected else R.drawable.bg_row_selected
+                    )
+                    if (this@LiveTvActivity.isTelevisionDevice()) {
+                        holder.tvName.setTypeface(null, Typeface.BOLD)
+                        holder.viewIndicator?.visibility = View.GONE
+                    } else {
+                        holder.tvName.textSize = 12f
+                        holder.itemView.animate().scaleX(1.0f).scaleY(1.0f).setDuration(150).start()
+                        holder.viewIndicator?.visibility = View.VISIBLE
+                        holder.viewIndicator?.setBackgroundResource(R.drawable.bg_indicator_bar)
+                    }
                 }
                 else -> {
-                    // ✅ Era branco semi-transparente (0x88FFFFFF) — trocado
-                    // pro dourado suave da Home (mocha_gold com alpha
-                    // reduzido), pra ficar consistente com a cor padrão do
-                    // app em vez de um cinza-esbranquiçado neutro.
-                    holder.tvName.setTextColor(0x99D9A24B.toInt())
-                    holder.tvName.textSize = 12f
-                    holder.itemView.setBackgroundColor(0x00000000)
-                    holder.itemView.animate().scaleX(1.0f).scaleY(1.0f).setDuration(150).start()
-                    holder.viewIndicator?.visibility = View.INVISIBLE
+                    if (this@LiveTvActivity.isTelevisionDevice()) {
+                        // TV: texto claro e sem fundo, como a lista da LG
+                        holder.tvName.setTextColor(0xFFF5F5F7.toInt())
+                        holder.tvName.setTypeface(null, Typeface.NORMAL)
+                        holder.itemView.setBackgroundResource(R.drawable.bg_chip_unselected)
+                        holder.viewIndicator?.visibility = View.GONE
+                    } else {
+                        // ✅ Era branco semi-transparente (0x88FFFFFF) — trocado
+                        // pro dourado suave da Home (mocha_gold com alpha
+                        // reduzido), pra ficar consistente com a cor padrão do
+                        // app em vez de um cinza-esbranquiçado neutro.
+                        holder.tvName.setTextColor(0x99D9A24B.toInt())
+                        holder.tvName.textSize = 12f
+                        holder.itemView.setBackgroundColor(0x00000000)
+                        holder.itemView.animate().scaleX(1.0f).scaleY(1.0f).setDuration(150).start()
+                        holder.viewIndicator?.visibility = View.INVISIBLE
+                    }
                 }
             }
         }
@@ -1160,8 +1197,13 @@ class LiveTvActivity : AppCompatActivity() {
             holder.tvName.text = item.name
 
             val estaSelecionado = item.id == selectedChannelId
-            aplicarFundoSelecao(holder.itemView, estaSelecionado)
-            holder.tvName.setTextColor(if (estaSelecionado) Color.parseColor("#FF4D4D") else Color.WHITE)
+            val ehTv = this@LiveTvActivity.isTelevisionDevice()
+            if (ehTv) {
+                estiloCanalTv(holder, estaSelecionado, false)
+            } else {
+                aplicarFundoSelecao(holder.itemView, estaSelecionado)
+                holder.tvName.setTextColor(if (estaSelecionado) Color.parseColor("#FF4D4D") else Color.WHITE)
+            }
 
             atualizarIconeFavorito(holder, item)
             holder.imgFavorite.setOnClickListener {
@@ -1198,6 +1240,10 @@ class LiveTvActivity : AppCompatActivity() {
             holder.itemView.isFocusableInTouchMode = this@LiveTvActivity.isTelevisionDevice()
 
             holder.itemView.setOnFocusChangeListener { view, hasFocus ->
+                if (ehTv) {
+                    estiloCanalTv(holder, item.id == selectedChannelId, hasFocus)
+                    return@setOnFocusChangeListener
+                }
                 if (hasFocus) {
                     holder.tvName.setTextColor(Color.YELLOW)
                     view.setBackgroundResource(R.drawable.bg_focus_neon)
@@ -1213,6 +1259,13 @@ class LiveTvActivity : AppCompatActivity() {
             }
 
             holder.itemView.setOnClickListener { onClick(item) }
+        }
+
+        private fun estiloCanalTv(holder: VH, selecionado: Boolean, focado: Boolean) {
+            TvListaLg.canal(
+                holder.itemView, holder.tvName, holder.tvNow, holder.tvNext,
+                holder.imgLogo, holder.imgFavorite, selecionado, focado
+            )
         }
 
         private fun atualizarIconeFavorito(holder: VH, item: LiveStream) {
