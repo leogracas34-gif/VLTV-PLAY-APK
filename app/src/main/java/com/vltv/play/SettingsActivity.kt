@@ -183,51 +183,8 @@ class SettingsActivity : AppCompatActivity() {
         } catch (e: Exception) { "Versão 1.0.0" }
 
         // ✅ Modo TV de teste: 5 toques seguidos em "Versão" liga/desliga (ver ModoTvTeste.kt).
-        // Para LIGAR pede senha; para DESLIGAR não pede.
-        var toquesVersao = 0
-        var ultimoToqueVersao = 0L
-        val trocarModoTv = { novo: Boolean ->
-            ModoTvTeste.definir(this, novo)
-            Toast.makeText(
-                this,
-                if (novo) "Modo TV de teste ATIVADO. O app vai fechar, abra de novo."
-                else "Modo TV de teste DESATIVADO. O app vai fechar, abra de novo.",
-                Toast.LENGTH_LONG
-            ).show()
-            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                finishAffinity()
-                android.os.Process.killProcess(android.os.Process.myPid())
-            }, 1500L)
-        }
-        tvVersion?.setOnClickListener {
-            val agora = System.currentTimeMillis()
-            toquesVersao = if (agora - ultimoToqueVersao > 2000L) 1 else toquesVersao + 1
-            ultimoToqueVersao = agora
-            if (toquesVersao >= 5) {
-                toquesVersao = 0
-                if (ModoTvTeste.ativo(this)) {
-                    trocarModoTv(false)
-                } else {
-                    val campoSenha = EditText(this).apply {
-                        inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
-                        hint = "Senha"
-                    }
-                    androidx.appcompat.app.AlertDialog.Builder(this)
-                        .setTitle("Modo TV de teste")
-                        .setMessage("Digite a senha para ativar.")
-                        .setView(campoSenha)
-                        .setPositiveButton("Ativar") { _, _ ->
-                            if (ModoTvTeste.senhaCorreta(campoSenha.text.toString())) {
-                                trocarModoTv(true)
-                            } else {
-                                Toast.makeText(this, "Senha incorreta.", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                        .setNegativeButton("Cancelar", null)
-                        .show()
-                }
-            }
-        }
+        // Funciona na tela de Configurações e também no diálogo "Sobre o aplicativo".
+        tvVersion?.setOnClickListener { aoTocarVersao() }
 
         val usernameAtual = prefs.getString("username", "") ?: ""
         if (usernameAtual.isNotBlank()) {
@@ -947,6 +904,54 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
+    // ✅ Modo TV de teste: 5 toques seguidos (menos de 2s entre eles) em "Versão".
+    // Para LIGAR pede senha; para DESLIGAR não pede.
+    private var toquesVersao = 0
+    private var ultimoToqueVersao = 0L
+
+    private fun trocarModoTv(novo: Boolean) {
+        ModoTvTeste.definir(this, novo)
+        Toast.makeText(
+            this,
+            if (novo) "Modo TV de teste ATIVADO. O app vai fechar, abra de novo."
+            else "Modo TV de teste DESATIVADO. O app vai fechar, abra de novo.",
+            Toast.LENGTH_LONG
+        ).show()
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            finishAffinity()
+            android.os.Process.killProcess(android.os.Process.myPid())
+        }, 1500L)
+    }
+
+    private fun aoTocarVersao() {
+        val agora = System.currentTimeMillis()
+        toquesVersao = if (agora - ultimoToqueVersao > 2000L) 1 else toquesVersao + 1
+        ultimoToqueVersao = agora
+        if (toquesVersao < 5) return
+        toquesVersao = 0
+        if (ModoTvTeste.ativo(this)) {
+            trocarModoTv(false)
+        } else {
+            val campoSenha = EditText(this).apply {
+                inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                hint = "Senha"
+            }
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Modo TV de teste")
+                .setMessage("Digite a senha para ativar.")
+                .setView(campoSenha)
+                .setPositiveButton("Ativar") { _, _ ->
+                    if (ModoTvTeste.senhaCorreta(campoSenha.text.toString())) {
+                        trocarModoTv(true)
+                    } else {
+                        Toast.makeText(this, "Senha incorreta.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                .setNegativeButton("Cancelar", null)
+                .show()
+        }
+    }
+
     // ✅ "Sobre o aplicativo" igual ao da LG: informações do app (tipo, versão, código, licença, aparelho,
     // suporte) e o aviso claro de que o VLTV Play é só um REPRODUTOR de mídia — não cria nem fornece conteúdo.
     // (Texto importante para a Play Store.)
@@ -1014,7 +1019,7 @@ class SettingsActivity : AppCompatActivity() {
 
         linha("Aplicativo", "VLTV Play")
         linha("Tipo", "Reprodutor de mídia")
-        linha("Versão", versao ?: "")
+        linha("Versão", versao ?: "") { aoTocarVersao() }
         linha("Código do aplicativo", resumo.codigo) {
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
             cm?.setPrimaryClip(android.content.ClipData.newPlainText("codigo", resumo.codigo))
