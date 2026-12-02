@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Degradê do "Destaque da semana" da LG (.ds-grad): escuro embaixo (96%), 70% no meio, quase transparente em cima -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="90"
+        android:startColor="#F50A0A0C"
+        android:centerColor="#B30A0A0C"
+        android:centerY="0.45"
+        android:endColor="#1A0A0A0C"/>
+</shape>

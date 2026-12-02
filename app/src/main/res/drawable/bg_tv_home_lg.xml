@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fundo da Home/telas da TV — mesmo fundo do app da LG: escuro com brilho vermelho no canto
+     de cima à esquerda e um azul discreto embaixo à direita. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#09090D"
+                android:endColor="#101018"/>
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="0.10"
+                android:centerY="0.0"
+                android:gradientRadius="70%p"
+                android:startColor="#4DE50914"
+                android:endColor="#00E50914"/>
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:centerX="1.0"
+                android:centerY="1.0"
+                android:gradientRadius="55%p"
+                android:startColor="#2E465AC8"
+                android:endColor="#00465AC8"/>
+        </shape>
+    </item>
+</layer-list>
