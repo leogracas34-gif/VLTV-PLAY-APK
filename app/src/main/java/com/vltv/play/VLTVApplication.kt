@@ -127,8 +127,11 @@ class VLTVApplication : Application() {
                 // estado das views é de outro layout (ids iguais, tipos diferentes) e restaurar
                 // causa "Wrong state class" (ex.: btnFeaturedAssistir). Descarta esse estado.
                 if (savedInstanceState != null) {
+                    val modoAtual = ModoTvTeste.ativo(activity)
                     val modoSalvo = savedInstanceState.getBoolean(CHAVE_MODO_TV, false)
-                    if (modoSalvo != ModoTvTeste.ativo(activity)) {
+                    // Com o modo TV ligado, descarta sempre: ao girar a tela / recriar, o layout
+                    // pode ser outro (layout-land x layout-television) e o estado não bate.
+                    if (modoAtual || modoSalvo != modoAtual) {
                         savedInstanceState.remove("android:viewHierarchyState")
                         savedInstanceState.remove("android:support:fragments")
                         savedInstanceState.remove("android:fragments")
