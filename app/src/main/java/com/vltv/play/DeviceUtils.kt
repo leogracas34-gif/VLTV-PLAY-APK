@@ -25,9 +25,6 @@ import android.content.res.Configuration
  * — via `context.isTelevisionDevice()` — em vez de reimplementar a checagem.
  */
 fun Context.isTelevisionDevice(): Boolean {
-    // Modo de teste (ver ModoTvTeste.kt): celular se passa por TV.
-    if (ModoTvTeste.ativo(this)) return true
-
     val uiModeManager = getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
     val isTvUiMode =
         uiModeManager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
