@@ -182,6 +182,53 @@ class SettingsActivity : AppCompatActivity() {
             "Versão ${packageManager.getPackageInfo(packageName, 0).versionName}"
         } catch (e: Exception) { "Versão 1.0.0" }
 
+        // ✅ Modo TV de teste: 5 toques seguidos em "Versão" liga/desliga (ver ModoTvTeste.kt).
+        // Para LIGAR pede senha; para DESLIGAR não pede.
+        var toquesVersao = 0
+        var ultimoToqueVersao = 0L
+        val trocarModoTv = { novo: Boolean ->
+            ModoTvTeste.definir(this, novo)
+            Toast.makeText(
+                this,
+                if (novo) "Modo TV de teste ATIVADO. O app vai fechar, abra de novo."
+                else "Modo TV de teste DESATIVADO. O app vai fechar, abra de novo.",
+                Toast.LENGTH_LONG
+            ).show()
+            android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                finishAffinity()
+                android.os.Process.killProcess(android.os.Process.myPid())
+            }, 1500L)
+        }
+        tvVersion?.setOnClickListener {
+            val agora = System.currentTimeMillis()
+            toquesVersao = if (agora - ultimoToqueVersao > 2000L) 1 else toquesVersao + 1
+            ultimoToqueVersao = agora
+            if (toquesVersao >= 5) {
+                toquesVersao = 0
+                if (ModoTvTeste.ativo(this)) {
+                    trocarModoTv(false)
+                } else {
+                    val campoSenha = EditText(this).apply {
+                        inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                        hint = "Senha"
+                    }
+                    androidx.appcompat.app.AlertDialog.Builder(this)
+                        .setTitle("Modo TV de teste")
+                        .setMessage("Digite a senha para ativar.")
+                        .setView(campoSenha)
+                        .setPositiveButton("Ativar") { _, _ ->
+                            if (ModoTvTeste.senhaCorreta(campoSenha.text.toString())) {
+                                trocarModoTv(true)
+                            } else {
+                                Toast.makeText(this, "Senha incorreta.", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        .setNegativeButton("Cancelar", null)
+                        .show()
+                }
+            }
+        }
+
         val usernameAtual = prefs.getString("username", "") ?: ""
         if (usernameAtual.isNotBlank()) {
             tvCredenciaisSubtitle?.text = "Conectado como: $usernameAtual"
