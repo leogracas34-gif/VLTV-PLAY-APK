@@ -33,6 +33,10 @@ import java.io.InputStream
 @UnstableApi
 class VLTVApplication : Application() {
 
+    private companion object {
+        const val CHAVE_MODO_TV = "vltv_modo_tv_salvo"
+    }
+
     override fun onCreate() {
         super.onCreate()
 
@@ -119,6 +123,17 @@ class VLTVApplication : Application() {
         var avisou = false
         registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+                // ✅ Se o modo TV foi ligado/desligado desde que esta tela salvou seu estado, o
+                // estado das views é de outro layout (ids iguais, tipos diferentes) e restaurar
+                // causa "Wrong state class" (ex.: btnFeaturedAssistir). Descarta esse estado.
+                if (savedInstanceState != null) {
+                    val modoSalvo = savedInstanceState.getBoolean(CHAVE_MODO_TV, false)
+                    if (modoSalvo != ModoTvTeste.ativo(activity)) {
+                        savedInstanceState.remove("android:viewHierarchyState")
+                        savedInstanceState.remove("android:support:fragments")
+                        savedInstanceState.remove("android:fragments")
+                    }
+                }
                 if (!ModoTvTeste.ativo(activity)) return
                 try {
                     val res = activity.resources
@@ -143,7 +158,9 @@ class VLTVApplication : Application() {
             override fun onActivityResumed(activity: Activity) {}
             override fun onActivityPaused(activity: Activity) {}
             override fun onActivityStopped(activity: Activity) {}
-            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {
+                outState.putBoolean(CHAVE_MODO_TV, ModoTvTeste.ativo(activity))
+            }
             override fun onActivityDestroyed(activity: Activity) {}
         })
     }
