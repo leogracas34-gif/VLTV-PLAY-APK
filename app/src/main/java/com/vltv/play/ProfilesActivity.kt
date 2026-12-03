@@ -713,6 +713,7 @@ class ProfilesActivity : AppCompatActivity() {
     private fun updateProfileInDb(perfil: ProfileEntity) {
         lifecycleScope.launch(Dispatchers.IO) {
             db.streamDao().updateProfile(perfil)
+            CloudSync.sincronizarPerfis(this@ProfilesActivity)   // a TV recebe já, antes de qualquer perfil de fábrica ser subido por ela
             val prefs = getSharedPreferences("vltv_prefs", Context.MODE_PRIVATE)
             if (prefs.getString("last_profile_name", null) == perfil.name) {
                 prefs.edit()
@@ -727,6 +728,7 @@ class ProfilesActivity : AppCompatActivity() {
     private fun deleteProfile(perfil: ProfileEntity) {
         lifecycleScope.launch(Dispatchers.IO) {
             db.streamDao().deleteProfile(perfil)
+            CloudSync.sincronizarPerfis(this@ProfilesActivity)
             withContext(Dispatchers.Main) { loadProfilesFromDb() }
         }
     }
