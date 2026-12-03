@@ -369,6 +369,43 @@ object CloudSync {
             sigAposEnvio[id] = Pair(assinatura(l.name, img, l.isKids), assinatura(l.name, img, l.isKids))
         }
 
+        // 0) RENOMEAR: o id do perfil vem do NOME, então renomear num aparelho chega aqui como
+        //    "perfil velho apagado" + "perfil novo". Sem isto o perfil velho (principalmente o que está em uso)
+        //    era recriado e aparecia um perfil a mais. Aqui o perfil velho vira o novo (mesma linha, só muda o nome).
+        run {
+            val apagadosNaNuvem = ArrayList<Pair<String, ProfileEntity>>()
+            for ((id, c) in nuvem) {
+                if (!c.removido) continue
+                val l = porId[id] ?: continue
+                val sl = sp.getString("perfsig_$id", null) ?: continue
+                if (assinatura(l.name, imagemParaNuvem(l.imageUrl, id), l.isKids) != sl) continue   // mexido aqui: o daqui vale
+                apagadosNaNuvem.add(Pair(id, l))
+            }
+            val novosNaNuvem = nuvem.values.filter { !it.removido && !porId.containsKey(it.id) && !conhecidos.contains(it.id) }
+            val usados = HashSet<String>()
+            for ((id, l) in apagadosNaNuvem) {
+                val img = imagemParaNuvem(l.imageUrl, id)
+                val livres = novosNaNuvem.filter { it.id !in usados && it.kids == l.isKids }
+                val par = livres.firstOrNull { it.imagem == img }
+                    ?: if (livres.size == 1 && apagadosNaNuvem.size == 1) livres[0] else null
+                if (par == null) continue
+                usados.add(par.id)
+                val renomeado = l.copy(name = par.nome.ifBlank { par.id }.take(40))
+                dao.updateProfile(renomeado)
+                porId.remove(id)
+                porId[par.id] = renomeado
+                ed.remove("perfsig_$id").remove("perfcloud_$id")
+                ed.putString("perfsig_${par.id}", assinatura(renomeado.name, imagemParaNuvem(renomeado.imageUrl, par.id), renomeado.isKids))
+                    .putString("perfcloud_${par.id}", assinatura(par.nome, par.imagem, par.kids))
+                sincronizados.add(par.id)
+                mudouLocal = true
+                val pp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                if (pp.getString("last_profile_name", null) == l.name) {
+                    pp.edit().putString("last_profile_name", renomeado.name).apply()
+                }
+            }
+        }
+
         // 1) O que a nuvem tem
         for ((id, c) in nuvem) {
             val l = porId[id]
