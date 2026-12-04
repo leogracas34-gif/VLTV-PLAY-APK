@@ -878,7 +878,7 @@ class LiveTvActivity : AppCompatActivity() {
     // prefetch em segundo plano já buscou ela), aplica na hora, sem
     // nenhuma chamada de rede.
     private fun carregarCanais(categoria: LiveCategory) {
-        tvCategoryTitle.text = categoria.name
+        tvCategoryTitle.text = NomeCategoria.escritaNormal(categoria.name)
 
         if (categoria.id == FAVORITOS_CATEGORY_ID) {
             canaisCall?.cancel()
@@ -949,7 +949,7 @@ class LiveTvActivity : AppCompatActivity() {
     }
 
     private fun aplicarCanais(categoria: LiveCategory, canaisOriginais: List<LiveStream>) {
-        tvCategoryTitle.text = categoria.name
+        tvCategoryTitle.text = NomeCategoria.escritaNormal(categoria.name)
 
         val canais = if (ParentalControlManager.isEnabled(this))
             canaisOriginais.filterNot { ParentalControlManager.isAdultName(it.name) }
@@ -1063,7 +1063,7 @@ class LiveTvActivity : AppCompatActivity() {
 
         override fun onBindViewHolder(holder: VH, position: Int) {
             val item = list[position]
-            holder.tvName.text = item.name
+            holder.tvName.text = NomeCategoria.escritaNormal(item.name)
             atualizarEstilo(holder, position == selectedPos, false)
 
             holder.itemView.isFocusable = true

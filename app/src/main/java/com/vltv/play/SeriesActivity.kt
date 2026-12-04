@@ -235,7 +235,7 @@ class SeriesActivity : AppCompatActivity() {
             val seriesEmMemoria = ContentRepository.getSeriesByCategory(catId)
             if (seriesEmMemoria.isNotEmpty()) {
                 categoriaAtualId = catId
-                if (ultimaCategoriaNome != null) tvCategoryTitle.text = ultimaCategoriaNome
+                if (ultimaCategoriaNome != null) tvCategoryTitle.text = NomeCategoria.escritaNormal(ultimaCategoriaNome)
                 // ✅ CORRIGIDO: agora monta a série COMPLETA (selos/datas do
                 // TMDB) e aplica o MESMO filtro de recentes das outras
                 // cargas — antes aparecia sem o filtro de 90 dias aqui e
@@ -452,7 +452,7 @@ class SeriesActivity : AppCompatActivity() {
             ?: categorias.firstOrNull { it.id != "FAV_SERIES" }
 
         if (categoriaAlvo != null) {
-            tvCategoryTitle.text = categoriaAlvo.name
+            tvCategoryTitle.text = NomeCategoria.escritaNormal(categoriaAlvo.name)
             if (categoriaAlvo.id == categoriaAtualId) {
                 atualizarEmBackground(categoriaAlvo)
             } else {
@@ -502,7 +502,7 @@ class SeriesActivity : AppCompatActivity() {
         paraStreams(database.streamDao().getSeriesByCategory(categoryId))
 
     private fun carregarSeries(categoria: LiveCategory) {
-        tvCategoryTitle.text = categoria.name
+        tvCategoryTitle.text = NomeCategoria.escritaNormal(categoria.name)
         categoriaAtualId = categoria.id
         salvarUltimaCategoria(categoria)
 
@@ -671,7 +671,7 @@ class SeriesActivity : AppCompatActivity() {
 
     private fun carregarSeriesFavoritas() {
         categoriaAtualId = "FAV_SERIES"
-        tvCategoryTitle.text = "FAVORITOS"
+        tvCategoryTitle.text = "Favoritos"
         val favIds = getFavSeries(this)
         if (favIds.isEmpty()) { seriesAdapter?.submitList(emptyList(), aplicarRecentes = false); return }
         val listaNoCache = seriesCache.values.flatten().distinctBy { it.id }.filter { favIds.contains(it.id) }
@@ -734,7 +734,7 @@ class SeriesActivity : AppCompatActivity() {
         override fun onBindViewHolder(holder: VH, position: Int) {
             val item = list[position]
             val chip = holder.tvName
-            chip.text = item.name
+            chip.text = NomeCategoria.escritaNormal(item.name)
             val isSel = selectedPos == position
 
             fun aplicarEstiloBase() {

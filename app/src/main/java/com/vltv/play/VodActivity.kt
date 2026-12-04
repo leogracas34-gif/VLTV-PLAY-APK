@@ -235,7 +235,7 @@ class VodActivity : AppCompatActivity() {
             val filmesEmMemoria = ContentRepository.getVodsByCategory(catId)
             if (filmesEmMemoria.isNotEmpty()) {
                 categoriaAtualId = catId
-                if (ultimaCategoriaNome != null) tvCategoryTitle.text = ultimaCategoriaNome
+                if (ultimaCategoriaNome != null) tvCategoryTitle.text = NomeCategoria.escritaNormal(ultimaCategoriaNome)
                 // Filtro, ordenação, diff e pré-carga de capas acontecem
                 // dentro do submitList (em thread de fundo).
                 moviesAdapter?.submitList(paraVodStreams(filmesEmMemoria))
@@ -439,7 +439,7 @@ class VodActivity : AppCompatActivity() {
             ?: categorias.firstOrNull { it.id != "FAV" }
 
         if (categoriaAlvo != null) {
-            tvCategoryTitle.text = categoriaAlvo.name
+            tvCategoryTitle.text = NomeCategoria.escritaNormal(categoriaAlvo.name)
             if (categoriaAlvo.id == categoriaAtualId) {
                 atualizarEmBackground(categoriaAlvo)
             } else {
@@ -501,7 +501,7 @@ class VodActivity : AppCompatActivity() {
         paraVodStreams(database.streamDao().getVodsByCategory(categoryId))
 
     private fun carregarFilmes(categoria: LiveCategory) {
-        tvCategoryTitle.text = categoria.name
+        tvCategoryTitle.text = NomeCategoria.escritaNormal(categoria.name)
         categoriaAtualId = categoria.id
         salvarUltimaCategoria(categoria)
 
@@ -641,7 +641,7 @@ class VodActivity : AppCompatActivity() {
 
     private fun carregarFilmesFavoritos() {
         categoriaAtualId = "FAV"
-        tvCategoryTitle.text = "FAVORITOS"
+        tvCategoryTitle.text = "Favoritos"
         val favIds = getFavMovies(this)
         if (favIds.isEmpty()) { moviesAdapter?.submitList(emptyList()); return }
         val listaNoCache = moviesCache.values.flatten().distinctBy { it.id }.filter { favIds.contains(it.id) }
@@ -714,7 +714,7 @@ class VodActivity : AppCompatActivity() {
         override fun onBindViewHolder(h: VH, p: Int) {
             val item = list[p]
             val chip = h.tvName
-            chip.text = item.name
+            chip.text = NomeCategoria.escritaNormal(item.name)
             val isSel = selectedPos == p
 
             fun aplicarEstiloBase() {

@@ -29,9 +29,9 @@
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:logo="@mipmap/ic_launcher_round"
-        android:banner="@mipmap/ic_launcher"
+        android:banner="@drawable/banner_vltv"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="VLTV+"
+        android:label="VLTV Play"
         android:supportsRtl="true"
         android:theme="@style/Theme.VLTVPlay"
         android:networkSecurityConfig="@xml/network_security_config"
@@ -85,7 +85,7 @@
 
         <activity
             android:name=".HomeActivity"
-            android:banner="@mipmap/ic_launcher"
+            android:banner="@drawable/banner_vltv"
             android:exported="true"
             android:screenOrientation="unspecified" />
 
@@ -95,7 +95,7 @@
              era recusado pelo sistema com IllegalStateException. -->
         <activity
             android:name=".LiveTvActivity"
-            android:banner="@mipmap/ic_launcher"
+            android:banner="@drawable/banner_vltv"
             android:supportsPictureInPicture="true"
             android:resizeableActivity="true"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|layoutDirection|keyboardHidden"
@@ -104,29 +104,29 @@
 
         <activity
             android:name=".PlayerActivity"
-            android:banner="@mipmap/ic_launcher"
+            android:banner="@drawable/banner_vltv"
             android:supportsPictureInPicture="true"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden"
             android:resizeableActivity="true"
             android:screenOrientation="sensorLandscape" />
 
-        <activity android:name=".VodActivity" android:banner="@mipmap/ic_launcher" android:screenOrientation="unspecified" />
-        <activity android:name=".DetailsActivity" android:banner="@mipmap/ic_launcher" android:screenOrientation="unspecified" />
-        <activity android:name=".SeriesActivity" android:banner="@mipmap/ic_launcher" android:screenOrientation="unspecified" />
-        <activity android:name=".SeriesDetailsActivity" android:banner="@mipmap/ic_launcher" android:screenOrientation="unspecified" />
+        <activity android:name=".VodActivity" android:banner="@drawable/banner_vltv" android:screenOrientation="unspecified" />
+        <activity android:name=".DetailsActivity" android:banner="@drawable/banner_vltv" android:screenOrientation="unspecified" />
+        <activity android:name=".SeriesActivity" android:banner="@drawable/banner_vltv" android:screenOrientation="unspecified" />
+        <activity android:name=".SeriesDetailsActivity" android:banner="@drawable/banner_vltv" android:screenOrientation="unspecified" />
 
         <!-- ✅ CORRIGIDO: adjustNothing evita que o BottomNavigationView
              suba junto com o teclado ao abrir a busca (ver nota acima). -->
         <activity
             android:name=".SearchActivity"
-            android:banner="@mipmap/ic_launcher"
+            android:banner="@drawable/banner_vltv"
             android:screenOrientation="unspecified"
             android:windowSoftInputMode="adjustNothing" />
 
-        <activity android:name=".SettingsActivity" android:banner="@mipmap/ic_launcher" android:screenOrientation="unspecified" />
-        <activity android:name=".SettingsTvActivity" android:banner="@mipmap/ic_launcher" android:screenOrientation="sensorLandscape" />
-        <activity android:name=".DownloadsActivity" android:banner="@mipmap/ic_launcher" android:screenOrientation="unspecified" />
-        <activity android:name=".KidsActivity" android:banner="@mipmap/ic_launcher" android:screenOrientation="unspecified" android:exported="false" />
+        <activity android:name=".SettingsActivity" android:banner="@drawable/banner_vltv" android:screenOrientation="unspecified" />
+        <activity android:name=".SettingsTvActivity" android:banner="@drawable/banner_vltv" android:screenOrientation="sensorLandscape" />
+        <activity android:name=".DownloadsActivity" android:banner="@drawable/banner_vltv" android:screenOrientation="unspecified" />
+        <activity android:name=".KidsActivity" android:banner="@drawable/banner_vltv" android:screenOrientation="unspecified" android:exported="false" />
         <activity android:name=".ProfilesActivity" android:exported="false" android:screenOrientation="unspecified" android:theme="@style/Theme.AppCompat.NoActionBar" />
         <activity android:name=".NovidadesActivity" android:screenOrientation="portrait" android:exported="false" />
         <activity android:name=".EditProfileActivity" />

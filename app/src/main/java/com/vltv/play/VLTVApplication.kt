@@ -58,6 +58,14 @@ class VLTVApplication : Application() {
             e.printStackTrace()
         }
 
+        // ✅ Descanso de tela (só na TV): depois de 2 minutos sem mexer no controle, capas de filmes e séries
+        // trocando devagar, em qualquer tela (menos TV ao vivo e vídeo tocando). Ver TvDescanso.kt.
+        try {
+            TvDescanso.iniciar(this)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+
         // ── 1. Pré-carrega dados do banco para memória ────────────────────────
         // Isso roda em background (IO thread) assim que o app inicia.
         // Quando a HomeActivity abrir (alguns milissegundos depois),

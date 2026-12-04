@@ -63,7 +63,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
 
 @OptIn(UnstableApi::class)
-class PlayerActivity : AppCompatActivity() {
+class PlayerActivity : AppCompatActivity(), DescansoAware {
 
     private lateinit var playerView: PlayerView
     private lateinit var loading: View
@@ -90,6 +90,12 @@ class PlayerActivity : AppCompatActivity() {
     private var streamId = 0
     private var streamExtension = "ts"
     private var streamType = "live"
+
+    /** Descanso de tela (TV): só com filme/série PAUSADO. Nunca em TV ao vivo nem com o vídeo tocando. */
+    override fun descansoPermitido(): Boolean {
+        val p = player ?: return false
+        return streamType != "live" && p.playbackState == Player.STATE_READY && !p.playWhenReady
+    }
     private var nextStreamId: Int = 0
     private var nextChannelName: String? = null
     private var startPositionMs: Long = 0L
