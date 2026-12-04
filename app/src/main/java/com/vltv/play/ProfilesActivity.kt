@@ -75,6 +75,10 @@ class ProfilesActivity : AppCompatActivity() {
 
     private val defaultAvatarIdInfantil = AvatarHelper.KIDS
 
+    // ✅ Código de PARCEIRO não usa perfis (igual à TV LG/Samsung): esta tela nem aparece,
+    // o app entra direto na Home com um perfil local fixo ("Meu perfil"), sem nuvem.
+    private var entrouDireto = false
+
     // ══════════════════════════════════════════════════════════════
     // ARCO (PAINEL DE PERFIS) — raio elíptico igual Netflix
     // ══════════════════════════════════════════════════════════════
@@ -123,6 +127,12 @@ class ProfilesActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (XtreamApi.modoLogin(this) == XtreamApi.MODO_PARCEIRO) {
+            entrouDireto = true
+            window.decorView.setBackgroundColor(Color.BLACK)
+            entrarDiretoSemPerfil()
+            return
+        }
         // Celular: retrato travado (como antes). TV: paisagem.
         requestedOrientation = if (isTelevisionDevice()) {
             android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -153,8 +163,36 @@ class ProfilesActivity : AppCompatActivity() {
         iniciarPreCarregamentoEmBackground()
     }
 
+    // Parceiro: escolhe (ou cria, só no aparelho) o perfil adulto e abre a Home sem mostrar a tela de perfis.
+    private fun entrarDiretoSemPerfil() {
+        lifecycleScope.launch {
+            val perfil = withContext(Dispatchers.IO) {
+                val dao = db.streamDao()
+                val ultimo = getSharedPreferences("vltv_prefs", Context.MODE_PRIVATE).getString("last_profile_name", null)
+                var lista = dao.getAllProfiles().filter { !it.isKids }
+                if (lista.isEmpty()) {
+                    dao.insertProfile(ProfileEntity(name = "Meu perfil", imageUrl = CloudSync.avatarAutomatico(CloudSync.perfilId("Meu perfil"))))
+                    lista = dao.getAllProfiles().filter { !it.isKids }
+                }
+                lista.firstOrNull { it.name == ultimo } ?: lista.first()
+            }
+            val icon = perfil.imageUrl ?: ""
+            getSharedPreferences("vltv_prefs", Context.MODE_PRIVATE).edit()
+                .putString("last_profile_name", perfil.name)
+                .putString("last_profile_icon", icon).apply()
+            SessionManager.marcarSessaoAtiva()
+            startActivity(Intent(this@ProfilesActivity, HomeActivity::class.java).apply {
+                putExtra("PROFILE_NAME", perfil.name)
+                putExtra("PROFILE_ICON", icon)
+            })
+            overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+            finish()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        if (entrouDireto) return
         loadProfilesFromDb()
         // Perfis criados/alterados/apagados na TV chegam aqui; se mudou algo, recarrega a lista.
         CloudSync.sincronizarPerfis(this) { loadProfilesFromDb() }
@@ -166,11 +204,13 @@ class ProfilesActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        if (entrouDireto) return
         handler.removeCallbacks(bgRotator)
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        if (entrouDireto) return
         handler.removeCallbacks(bgRotator)
         client.dispatcher.cancelAll()
     }
