@@ -6,11 +6,22 @@
     android:layout_height="match_parent"
     android:background="@drawable/bg_splash_gradient">
 
+    <!-- Splash igual ao da LG/Samsung: logo VL + "VLTV PLAY" sobre fundo escuro com brilho vermelho. -->
+    <ImageView
+        android:id="@+id/iv_splash_vltv"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:src="@drawable/splash_vltv"
+        android:contentDescription="VLTV Play"/>
+
+
     <!-- Wordmark "VLTV" + triângulo de play, com o brilho (shimmer)
          sobreposto dentro do mesmo FrameLayout pra passar exatamente por
          cima do texto. Tela sem interação, não precisa de foco/D-pad. -->
     <FrameLayout
         android:id="@+id/frame_wordmark"
+        android:visibility="invisible"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:clipChildren="true"
@@ -96,6 +107,7 @@
 
     <TextView
         android:id="@+id/tv_play"
+        android:visibility="invisible"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="PLAY"
