@@ -154,7 +154,10 @@ object TvHomeChrome {
         fun transp() = ColorDrawable(Color.TRANSPARENT)   // um novo a cada uso (drawable não pode ser compartilhado)
 
         // ── Topo (.topo da LG) ───────────────────────────────────────────────
-        a.findViewById<View>(R.id.tvLogoVl)?.tamanho(i(72f), i(47f))
+        // Logo VL quadrada (58px) com "VLTV PLAY" embaixo (19px), como na LG
+        a.findViewById<View>(R.id.tvLogoVl)?.tamanho(i(58f), i(58f))
+        a.findViewById<TextView>(R.id.tvLogoNome)?.pxTam(f(19f))
+        a.findViewById<TextView>(R.id.tvLogoNome2)?.pxTam(f(19f))
         a.findViewById<TextView>(R.id.tvHoraHome)?.pxTam(f(24f))
         a.findViewById<TextView>(R.id.tvVencimentoHome)?.let { it.pxTam(f(26f)); it.margens(0, i(6f), 0, 0) }
         a.findViewById<View>(R.id.tvConta)?.margens(0, 0, i(24f), 0)

@@ -343,7 +343,7 @@ class HomeActivity : AppCompatActivity() {
 
             // Na TV o topo novo (igual ao da LG) já tem a logo; sem isso o nome aparecia duplicado.
             if (!TvHomeChrome.layoutDeTv(this)) {
-                adicionarWordmarkVLTV()
+                // A logo + nome agora fazem parte do cabeçalho (layout-port): não se adiciona mais o texto "VLTV" por cima do banner.
                 ajustarHeaderParaStatusBar()
             }
 
