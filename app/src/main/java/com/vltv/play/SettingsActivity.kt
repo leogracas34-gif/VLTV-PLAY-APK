@@ -837,23 +837,35 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    // ✅ Monta "VLTV" em branco/negrito + "Play" menor em vermelho, lado a lado —
-    // wordmark simples, sem depender de imagem/logo.
-    private fun criarWordmark(): TextView {
-        val texto = "VLTV Play"
+    // ✅ Logo VL (igual à LG/Samsung) com "VLTV PLAY" embaixo: VLTV branco + PLAY vermelho.
+    private fun criarWordmark(): LinearLayout {
+        val texto = "VLTV PLAY"
         val spannable = SpannableString(texto)
-        spannable.setSpan(StyleSpan(Typeface.BOLD), 0, 4, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        spannable.setSpan(StyleSpan(Typeface.BOLD), 0, texto.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         spannable.setSpan(ForegroundColorSpan(Color.WHITE), 0, 4, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        spannable.setSpan(ForegroundColorSpan(Color.parseColor("#E50914")), 4, texto.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        return TextView(this).apply {
-            text = spannable
-            textSize = 24f
-            letterSpacing = 0.02f
-            gravity = Gravity.CENTER
+        spannable.setSpan(ForegroundColorSpan(Color.parseColor("#FF4B55")), 5, texto.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             )
+            addView(ImageView(this@SettingsActivity).apply {
+                setImageResource(R.drawable.ic_logo_vl)
+                contentDescription = "VLTV Play"
+                layoutParams = LinearLayout.LayoutParams(64.dp, 64.dp)
+            })
+            addView(TextView(this@SettingsActivity).apply {
+                text = spannable
+                textSize = 16f
+                letterSpacing = 0.25f
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = 8.dp }
+            })
         }
     }
 

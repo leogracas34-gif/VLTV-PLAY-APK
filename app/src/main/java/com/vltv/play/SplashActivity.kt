@@ -1,6 +1,5 @@
 package com.vltv.play
 
-import android.animation.ValueAnimator
 import android.content.Intent
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -9,8 +8,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.animation.AccelerateDecelerateInterpolator
-import android.view.animation.OvershootInterpolator
-import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
@@ -56,7 +53,7 @@ class SplashActivity : AppCompatActivity() {
 
     // Tempo total (ms) que a splash fica na tela antes de ir pro Login.
     // Ajuste este número se quiser a animação mais rápida ou mais lenta.
-    private val DURACAO_TOTAL_MS = 2400L
+    private val DURACAO_TOTAL_MS = 1800L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // ✅ NOVO (temporário, pra debug): captura QUALQUER crash não
@@ -122,120 +119,34 @@ class SplashActivity : AppCompatActivity() {
         controller?.hide(WindowInsetsCompat.Type.systemBars())
     }
 
-    // Garante que tudo comece invisível/deslocado antes de animar — evita
-    // "pulo" visual caso a Activity seja recriada (ex: rotação de tela).
+    // Logo + nome entram juntos (fade + leve zoom), como uma abertura simples e limpa.
     private fun prepararEstadoInicial() {
-        val letras = listOf(binding.letterV1, binding.letterL, binding.letterT, binding.letterV2)
-        letras.forEach {
-            it.alpha = 0f
-            it.translationY = 40f
-        }
-        binding.ivPlayTriangle.alpha = 0f
-        binding.ivPlayTriangle.scaleX = 0.3f
-        binding.ivPlayTriangle.scaleY = 0.3f
-        binding.tvPlay.alpha = 0f
-        binding.tvPlay.letterSpacing = 0f
-        binding.viewShimmer.alpha = 0f
-        binding.viewShimmer.translationX = -400f
+        binding.ivSplashVltv.alpha = 0f
+        binding.ivSplashVltv.scaleX = 1.06f
+        binding.ivSplashVltv.scaleY = 1.06f
     }
 
     private fun animarEntrada() {
-        val letras = listOf(binding.letterV1, binding.letterL, binding.letterT, binding.letterV2)
-        var delay = 80L
-
-        // Letras do "VLTV" entrando uma a uma
-        letras.forEach { letra ->
-            letra.animate()
-                .alpha(1f)
-                .translationY(0f)
-                .setStartDelay(delay)
-                .setDuration(420)
-                .setInterpolator(OvershootInterpolator(1.6f))
-                .withEndAction {
-                    // ✅ Força o estado final — cobre o caso de a escala de
-                    // animação do sistema estar em 0 (Samsung "Remover
-                    // animações", economia de bateria Motorola etc.)
-                    letra.alpha = 1f
-                    letra.translationY = 0f
-                }
-                .start()
-            delay += 90L
-        }
-
-        // Triângulo de play entra logo depois da última letra
-        binding.ivPlayTriangle.animate()
+        binding.ivSplashVltv.animate()
             .alpha(1f)
             .scaleX(1f)
             .scaleY(1f)
-            .setStartDelay(delay + 80L)
-            .setDuration(380)
-            .setInterpolator(OvershootInterpolator(2f))
-            .withEndAction {
-                binding.ivPlayTriangle.alpha = 1f
-                binding.ivPlayTriangle.scaleX = 1f
-                binding.ivPlayTriangle.scaleY = 1f
-            }
-            .start()
-
-        // "PLAY" surge com o espaçamento entre letras se abrindo
-        val delayPlay = delay + 260L
-        binding.tvPlay.animate()
-            .alpha(1f)
-            .setStartDelay(delayPlay)
-            .setDuration(500)
+            .setDuration(700)
             .setInterpolator(AccelerateDecelerateInterpolator())
             .withEndAction {
-                binding.tvPlay.alpha = 1f
+                // Força o estado final (aparelhos com a escala de animação desligada)
+                binding.ivSplashVltv.alpha = 1f
+                binding.ivSplashVltv.scaleX = 1f
+                binding.ivSplashVltv.scaleY = 1f
             }
-            .start()
-        animarLetterSpacing(binding.tvPlay, 0f, 0.25f, 500, delayPlay)
-
-        // Brilho passando uma única vez por cima do "VLTV"
-        val delayShimmer = delayPlay + 350L
-        binding.viewShimmer.animate()
-            .alpha(1f)
-            .setStartDelay(delayShimmer)
-            .setDuration(120)
-            .start()
-        binding.viewShimmer.animate()
-            .translationX(400f)
-            .setStartDelay(delayShimmer)
-            .setDuration(650)
-            .withEndAction { binding.viewShimmer.alpha = 0f }
             .start()
     }
 
-    private fun animarLetterSpacing(view: TextView, de: Float, ate: Float, duracao: Long, delay: Long) {
-        val animator = ValueAnimator.ofFloat(de, ate)
-        animator.startDelay = delay
-        animator.duration = duracao
-        animator.addUpdateListener { view.letterSpacing = it.animatedValue as Float }
-        // ✅ Garante o valor final de letterSpacing mesmo se a duração
-        // efetiva da animação for 0 (escala de animação do sistema
-        // desligada) e o addUpdateListener nunca rodar valores intermediários.
-        animator.addListener(object : android.animation.AnimatorListenerAdapter() {
-            override fun onAnimationEnd(animation: android.animation.Animator) {
-                view.letterSpacing = ate
-            }
-        })
-        animator.start()
-    }
-
-    // ✅ Rede de segurança: força TODAS as views ao estado visual final,
-    // independente de qualquer animação individual ter completado. Chamada
-    // logo antes do fade-out para o Login.
+    // Rede de segurança: antes de sair, a imagem tem que estar visível, mesmo se a animação foi pulada.
     private fun garantirEstadoFinal() {
-        val letras = listOf(binding.letterV1, binding.letterL, binding.letterT, binding.letterV2)
-        letras.forEach {
-            it.alpha = 1f
-            it.translationY = 0f
-        }
-        binding.ivPlayTriangle.alpha = 1f
-        binding.ivPlayTriangle.scaleX = 1f
-        binding.ivPlayTriangle.scaleY = 1f
-        binding.tvPlay.alpha = 1f
-        binding.tvPlay.letterSpacing = 0.25f
-        binding.viewShimmer.alpha = 0f
+        binding.ivSplashVltv.alpha = 1f
+        binding.ivSplashVltv.scaleX = 1f
+        binding.ivSplashVltv.scaleY = 1f
     }
 
     // ✅ LICENÇA (igual à LG): antes de seguir para o login, confere se o aparelho
