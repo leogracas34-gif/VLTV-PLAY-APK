@@ -17,7 +17,7 @@
          animação das letras "VLTV PLAY" que já roda na SplashActivity. -->
     <style name="Theme.VLTVPlay.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/background_dark</item>
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_vl</item>
         <item name="windowSplashScreenAnimationDuration">250</item>
         <item name="postSplashScreenTheme">@style/Theme.VLTVPlay</item>
     </style>
