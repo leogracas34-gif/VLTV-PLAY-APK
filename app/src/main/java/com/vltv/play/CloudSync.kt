@@ -87,11 +87,16 @@ object CloudSync {
 
     private fun credenciais(ctx: Context): Cred? {
         if (System.currentTimeMillis() < pausadoAte) return null
-        // ✅ Só a conta do VLTV Play (aba "Usuário") sincroniza com a nuvem.
-        // Código de PARCEIRO, Xtream comum e M3U não têm perfis nem conta na nuvem (igual à TV).
+        // ✅ Sincroniza conta do VLTV Play (aba "Usuário") e código de PARCEIRO.
+        // Xtream comum e M3U não existem no gateway, então não têm conta na nuvem.
         val modo = XtreamApi.modoLogin(ctx)
-        val parceiro = ""
-        if (modo != XtreamApi.MODO_USUARIO) return null
+        var parceiro = ""
+        if (modo == XtreamApi.MODO_PARCEIRO) {
+            parceiro = LicencaManager.parceiroAtual(ctx).trim().uppercase()
+            if (parceiro.isEmpty()) return null
+        } else if (modo != XtreamApi.MODO_USUARIO) {
+            return null
+        }
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val u = p.getString("username", "") ?: ""
         val s = p.getString("password", "") ?: ""
@@ -326,6 +331,8 @@ object CloudSync {
 
     /** Devolve true se a lista de perfis deste aparelho mudou (para a tela recarregar). */
     private suspend fun sincronizarPerfisInterno(ctx: Context): Boolean = perfisMutex.withLock {
+        // Parceiro não tem lista de perfis na nuvem: usa só o perfil fixo "Meu perfil" (mesmo id da TV).
+        if (XtreamApi.modoLogin(ctx) == XtreamApi.MODO_PARCEIRO) return@withLock false
         val cred = credenciais(ctx) ?: return@withLock false
         val sp = ctx.getSharedPreferences(PREFS_SYNC, Context.MODE_PRIVATE)
         val dao = AppDatabase.getDatabase(ctx).streamDao()

@@ -168,13 +168,13 @@ class ProfilesActivity : AppCompatActivity() {
         lifecycleScope.launch {
             val perfil = withContext(Dispatchers.IO) {
                 val dao = db.streamDao()
-                val ultimo = getSharedPreferences("vltv_prefs", Context.MODE_PRIVATE).getString("last_profile_name", null)
-                var lista = dao.getAllProfiles().filter { !it.isKids }
-                if (lista.isEmpty()) {
+                // Perfil fixo "Meu perfil": mesmo id na nuvem que a TV usa, para os dois se espelharem.
+                var achado = dao.getAllProfiles().firstOrNull { !it.isKids && it.name == "Meu perfil" }
+                if (achado == null) {
                     dao.insertProfile(ProfileEntity(name = "Meu perfil", imageUrl = CloudSync.avatarAutomatico(CloudSync.perfilId("Meu perfil"))))
-                    lista = dao.getAllProfiles().filter { !it.isKids }
+                    achado = dao.getAllProfiles().first { !it.isKids && it.name == "Meu perfil" }
                 }
-                lista.firstOrNull { it.name == ultimo } ?: lista.first()
+                achado
             }
             val icon = perfil.imageUrl ?: ""
             getSharedPreferences("vltv_prefs", Context.MODE_PRIVATE).edit()
