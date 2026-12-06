@@ -559,32 +559,6 @@
                 </FrameLayout>
             </LinearLayout>
 
-            <!-- ✅ NOVO: BANNER DE TEMA SAZONAL (Halloween, Dia das Crianças,
-                 Natal, Ano Novo etc.) — 100% controlado via Firebase Remote
-                 Config, imagem hospedada na VPS. Ver TemaSazonalHelper.kt. -->
-            <androidx.cardview.widget.CardView
-                android:id="@+id/cardTemaSazonal"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="24dp"
-                android:layout_marginEnd="24dp"
-                android:layout_marginTop="14dp"
-                android:visibility="gone"
-                android:clickable="false"
-                android:focusable="false"
-                app:cardCornerRadius="14dp"
-                app:cardElevation="6dp"
-                app:cardBackgroundColor="#17171A">
-
-                <ImageView
-                    android:id="@+id/imgTemaSazonal"
-                    android:layout_width="match_parent"
-                    android:layout_height="110dp"
-                    android:scaleType="centerCrop"
-                    android:contentDescription="Banner do tema sazonal"/>
-
-            </androidx.cardview.widget.CardView>
-
             <!-- (o "Destaque da semana" fica ao lado do banner, na linha de cima — igual à LG) -->
 
             <!-- BANNER JOGO AO VIVO / PLACAR (Firebase Remote Config) —
@@ -983,15 +957,5 @@
             android:background="@drawable/bg_tv_btn_discreto"/>
     </LinearLayout>
 
-    <!-- ✅ NOVO: camada decorativa de tema sazonal — ver overlay_tema_decorativo.xml -->
-    <include
-        android:id="@+id/overlayTemaSazonal"
-        layout="@layout/overlay_tema_decorativo"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"/>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

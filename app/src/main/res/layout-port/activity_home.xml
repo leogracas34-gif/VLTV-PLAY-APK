@@ -329,132 +329,397 @@
 
             </LinearLayout>
 
-            <!-- BANNER DE TEMA SAZONAL (Halloween, Dia das Crianças,
-                 Natal, Ano Novo, Carnaval) — 100% controlado via Firebase Remote
-                 Config, imagem hospedada na VPS. Ver TemaVisualManager.kt /
-                 aplicarTemaBanner() na HomeActivity. -->
-            <androidx.cardview.widget.CardView
-                android:id="@+id/cardTemaSazonal"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="24dp"
-                android:layout_marginEnd="24dp"
-                android:layout_marginTop="14dp"
-                android:visibility="gone"
-                android:clickable="false"
-                android:focusable="false"
-                app:cardCornerRadius="14dp"
-                app:cardElevation="6dp"
-                app:cardBackgroundColor="#17171A">
-
-                <ImageView
-                    android:id="@+id/imgTemaSazonal"
-                    android:layout_width="match_parent"
-                    android:layout_height="110dp"
-                    android:scaleType="centerCrop"
-                    android:contentDescription="Banner do tema sazonal"/>
-
-            </androidx.cardview.widget.CardView>
-
-            <!-- ========= DESTAQUE DA SEMANA (Firebase) =========
-                 Card editorial: imagem no topo + bloco de texto sólido
-                 embaixo (mais legível que texto em cima da imagem). -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardFeaturedBanner"
+            <!-- ========= SLOT ÚNICO: DESTAQUE DA SEMANA / PLACAR =========
+                 Os dois cards têm EXATAMENTE a mesma altura (344dp) e ficam um
+                 em cima do outro dentro deste FrameLayout. Assim, ao alternar
+                 (modo "intercalar"), a tela não dá pulo: só o fade muda.
+                 Tudo vem da VPS (/lg/config) — nada de Firebase/file base. -->
+            <FrameLayout
+                android:id="@+id/bannerSlot"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="20dp"
                 android:layout_marginEnd="20dp"
                 android:layout_marginTop="22dp"
-                android:visibility="gone"
-                android:clickable="true"
-                android:focusable="true"
-                app:cardCornerRadius="18dp"
-                app:cardElevation="8dp"
-                app:cardBackgroundColor="#14141A"
-                app:strokeWidth="1dp"
-                app:strokeColor="#26C1443B">
+                android:visibility="gone">
 
-                <LinearLayout
+                <!-- DESTAQUE DA SEMANA -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardFeaturedBanner"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
-
-                    <FrameLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="188dp">
-
-                        <ImageView
-                            android:id="@+id/imgFeaturedBanner"
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:scaleType="centerCrop"/>
-
-                        <View
-                            android:layout_width="match_parent"
-                            android:layout_height="70dp"
-                            android:layout_gravity="bottom"
-                            android:background="@drawable/gradient_card_bottom"/>
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_gravity="top|start"
-                            android:layout_margin="14dp"
-                            android:text="Destaque da semana"
-                            android:textColor="#F5F3EF"
-                            android:textSize="10sp"
-                            android:textStyle="bold"
-                            android:letterSpacing="0.04"
-                            android:paddingHorizontal="12dp"
-                            android:paddingVertical="5dp"
-                            android:background="@drawable/bg_featured_tag_v2"/>
-
-                    </FrameLayout>
+                    android:layout_height="344dp"
+                    android:visibility="gone"
+                    android:clickable="true"
+                    android:focusable="true"
+                    app:cardCornerRadius="18dp"
+                    app:cardElevation="8dp"
+                    app:cardBackgroundColor="#14141A"
+                    app:strokeWidth="1dp"
+                    app:strokeColor="#26C1443B">
 
                     <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:padding="18dp">
+                        android:layout_height="match_parent"
+                        android:orientation="vertical">
 
-                        <TextView
-                            android:id="@+id/tvFeaturedTitle"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Nome do Filme"
-                            android:textColor="#F5F3EF"
-                            android:textSize="19sp"
-                            android:textStyle="bold"
-                            android:fontFamily="sans-serif-medium"
-                            android:maxLines="1"
-                            android:ellipsize="end"/>
-
-                        <TextView
-                            android:id="@+id/tvFeaturedSynopsis"
+                        <FrameLayout
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:text="Sinopse do filme ou série aparece aqui, resumida em poucas linhas."
-                            android:textColor="#ADABA5"
-                            android:textSize="12.5sp"
-                            android:maxLines="2"
-                            android:ellipsize="end"
-                            android:layout_marginTop="5dp"/>
+                            android:layout_height="188dp">
+
+                            <ImageView
+                                android:id="@+id/imgFeaturedBanner"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:scaleType="centerCrop"/>
+
+                            <View
+                                android:layout_width="match_parent"
+                                android:layout_height="70dp"
+                                android:layout_gravity="bottom"
+                                android:background="@drawable/gradient_card_bottom"/>
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_gravity="top|start"
+                                android:layout_margin="14dp"
+                                android:text="Destaque da semana"
+                                android:textColor="#F5F3EF"
+                                android:textSize="10sp"
+                                android:textStyle="bold"
+                                android:letterSpacing="0.04"
+                                android:paddingHorizontal="12dp"
+                                android:paddingVertical="5dp"
+                                android:background="@drawable/bg_featured_tag_v2"/>
+
+                        </FrameLayout>
 
                         <LinearLayout
                             android:layout_width="match_parent"
-                            android:layout_height="42dp"
-                            android:orientation="horizontal"
-                            android:layout_marginTop="14dp">
+                            android:layout_height="0dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:padding="18dp">
 
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnFeaturedAssistir"
-                                style="@style/Widget.MaterialComponents.Button"
-                                android:layout_width="0dp"
-                                android:layout_weight="1"
+                            <TextView
+                                android:id="@+id/tvFeaturedTitle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="Nome do Filme"
+                                android:textColor="#F5F3EF"
+                                android:textSize="19sp"
+                                android:textStyle="bold"
+                                android:fontFamily="sans-serif-medium"
+                                android:maxLines="1"
+                                android:ellipsize="end"/>
+
+                            <TextView
+                                android:id="@+id/tvFeaturedSynopsis"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="Sinopse do filme ou série aparece aqui, resumida em poucas linhas."
+                                android:textColor="#ADABA5"
+                                android:textSize="12.5sp"
+                                android:maxLines="2"
+                                android:ellipsize="end"
+                                android:layout_marginTop="5dp"/>
+
+                            <!-- empurra os botões sempre pra base do card -->
+                            <View
+                                android:layout_width="match_parent"
+                                android:layout_height="0dp"
+                                android:layout_weight="1"/>
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="42dp"
+                                android:orientation="horizontal">
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnFeaturedAssistir"
+                                    style="@style/Widget.MaterialComponents.Button"
+                                    android:layout_width="0dp"
+                                    android:layout_weight="1"
+                                    android:layout_height="match_parent"
+                                    android:layout_marginEnd="8dp"
+                                    android:text="Assistir"
+                                    android:textAllCaps="false"
+                                    android:textColor="#000000"
+                                    android:textSize="12.5sp"
+                                    android:textStyle="bold"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    app:icon="@android:drawable/ic_media_play"
+                                    app:iconTint="#000000"
+                                    app:iconGravity="textStart"
+                                    app:iconPadding="6dp"
+                                    app:iconSize="14dp"
+                                    app:cornerRadius="10dp"
+                                    app:backgroundTint="#F5F3EF"
+                                    app:rippleColor="#33000000"
+                                    app:elevation="0dp"/>
+
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnFeaturedDetalhes"
+                                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                    android:layout_width="0dp"
+                                    android:layout_weight="1"
+                                    android:layout_height="match_parent"
+                                    android:text="Detalhes"
+                                    android:textAllCaps="false"
+                                    android:textColor="#F5F3EF"
+                                    android:textSize="12.5sp"
+                                    android:textStyle="bold"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    app:icon="@android:drawable/ic_menu_info_details"
+                                    app:iconTint="#F5F3EF"
+                                    app:iconGravity="textStart"
+                                    app:iconPadding="6dp"
+                                    app:iconSize="14dp"
+                                    app:cornerRadius="10dp"
+                                    app:strokeColor="#66F5F3EF"
+                                    app:strokeWidth="1dp"
+                                    app:rippleColor="#22F5F3EF"
+                                    app:elevation="0dp"/>
+
+                            </LinearLayout>
+
+                        </LinearLayout>
+
+                    </LinearLayout>
+
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- PLACAR — mesma altura/estrutura do destaque: ESCUDOS EM CIMA,
+                     informações do jogo (horário, canal, botão) EMBAIXO.
+                     Fundo limpo (sem imagem gerada, sem transparência): igual ao da TV. -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardGameBanner"
+                    android:layout_width="match_parent"
+                    android:layout_height="344dp"
+                    android:visibility="gone"
+                    android:clickable="true"
+                    android:focusable="true"
+                    app:cardCornerRadius="18dp"
+                    app:cardElevation="8dp"
+                    app:cardBackgroundColor="#14141A"
+                    app:strokeWidth="1dp"
+                    app:strokeColor="#26C1443B">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:orientation="vertical">
+
+                        <!-- ===== TOPO (188dp): selo + escudos + placar/horário ===== -->
+                        <FrameLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="188dp"
+                            android:background="@drawable/bg_placar_topo">
+
+                            <!-- imagem opcional do painel (image_url). Só aparece se vier preenchida. -->
+                            <ImageView
+                                android:id="@+id/imgGameBanner"
+                                android:layout_width="match_parent"
                                 android:layout_height="match_parent"
-                                android:layout_marginEnd="8dp"
-                                android:text="Assistir"
+                                android:scaleType="centerCrop"
+                                android:visibility="gone"/>
+
+                            <View
+                                android:id="@+id/viewGameScrim"
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:background="#99101014"
+                                android:visibility="gone"/>
+
+                            <TextView
+                                android:id="@+id/tvGameBadge"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_gravity="top|start"
+                                android:layout_margin="14dp"
+                                android:text="Em breve"
+                                android:textColor="#F5F3EF"
+                                android:textSize="10sp"
+                                android:textStyle="bold"
+                                android:letterSpacing="0.04"
+                                android:maxLines="1"
+                                android:ellipsize="end"
+                                android:paddingHorizontal="12dp"
+                                android:paddingVertical="5dp"
+                                android:background="@drawable/bg_featured_tag_v2"/>
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="match_parent"
+                                android:orientation="horizontal"
+                                android:gravity="center_vertical"
+                                android:paddingStart="14dp"
+                                android:paddingEnd="14dp"
+                                android:paddingTop="34dp">
+
+                                <!-- time da casa -->
+                                <LinearLayout
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:orientation="vertical"
+                                    android:gravity="center_horizontal">
+
+                                    <FrameLayout
+                                        android:layout_width="84dp"
+                                        android:layout_height="84dp">
+                                        <TextView
+                                            android:id="@+id/tvGameSiglaHome"
+                                            android:layout_width="64dp"
+                                            android:layout_height="64dp"
+                                            android:layout_gravity="center"
+                                            android:gravity="center"
+                                            android:textColor="#FFFFFF"
+                                            android:textSize="20sp"
+                                            android:textStyle="bold"/>
+                                        <ImageView
+                                            android:id="@+id/ivGameCrestHome"
+                                            android:layout_width="match_parent"
+                                            android:layout_height="match_parent"
+                                            android:scaleType="fitCenter"
+                                            android:visibility="invisible"/>
+                                    </FrameLayout>
+
+                                    <TextView
+                                        android:id="@+id/tvGameTeamHome"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="6dp"
+                                        android:gravity="center"
+                                        android:textColor="#F5F3EF"
+                                        android:textSize="13sp"
+                                        android:textStyle="bold"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:maxLines="1"
+                                        android:ellipsize="end"/>
+                                </LinearLayout>
+
+                                <!-- centro: horário (em breve) ou placar (ao vivo / encerrado) -->
+                                <TextView
+                                    android:id="@+id/tvGameCenter"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:minWidth="84dp"
+                                    android:gravity="center"
+                                    android:text="16:00"
+                                    android:textColor="#FFFFFF"
+                                    android:textSize="30sp"
+                                    android:textStyle="bold"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:maxLines="1"
+                                    android:includeFontPadding="false"/>
+
+                                <!-- time visitante -->
+                                <LinearLayout
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:orientation="vertical"
+                                    android:gravity="center_horizontal">
+
+                                    <FrameLayout
+                                        android:layout_width="84dp"
+                                        android:layout_height="84dp">
+                                        <TextView
+                                            android:id="@+id/tvGameSiglaAway"
+                                            android:layout_width="64dp"
+                                            android:layout_height="64dp"
+                                            android:layout_gravity="center"
+                                            android:gravity="center"
+                                            android:textColor="#FFFFFF"
+                                            android:textSize="20sp"
+                                            android:textStyle="bold"/>
+                                        <ImageView
+                                            android:id="@+id/ivGameCrestAway"
+                                            android:layout_width="match_parent"
+                                            android:layout_height="match_parent"
+                                            android:scaleType="fitCenter"
+                                            android:visibility="invisible"/>
+                                    </FrameLayout>
+
+                                    <TextView
+                                        android:id="@+id/tvGameTeamAway"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="6dp"
+                                        android:gravity="center"
+                                        android:textColor="#F5F3EF"
+                                        android:textSize="13sp"
+                                        android:textStyle="bold"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:maxLines="1"
+                                        android:ellipsize="end"/>
+                                </LinearLayout>
+
+                            </LinearLayout>
+
+                        </FrameLayout>
+
+                        <!-- ===== BASE (156dp, igual ao bloco de texto do destaque) ===== -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical"
+                            android:padding="18dp">
+
+                            <!-- títulos escondidos só pra manter o id usado na versão da TV -->
+                            <TextView
+                                android:id="@+id/tvGameTitle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:textColor="#F5F3EF"
+                                android:textSize="19sp"
+                                android:textStyle="bold"
+                                android:fontFamily="sans-serif-medium"
+                                android:maxLines="1"
+                                android:ellipsize="end"
+                                android:visibility="gone"/>
+
+                            <TextView
+                                android:id="@+id/tvGameDatetime"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="06/12  •  16:00 (Brasília)"
+                                android:textColor="#F5F3EF"
+                                android:textSize="15sp"
+                                android:textStyle="bold"
+                                android:fontFamily="sans-serif-medium"
+                                android:maxLines="1"
+                                android:ellipsize="end"/>
+
+                            <TextView
+                                android:id="@+id/tvGameChannel"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="📺  Globo / SporTV"
+                                android:textColor="#ADABA5"
+                                android:textSize="12.5sp"
+                                android:maxLines="2"
+                                android:ellipsize="end"
+                                android:layout_marginTop="5dp"/>
+
+                            <View
+                                android:layout_width="match_parent"
+                                android:layout_height="0dp"
+                                android:layout_weight="1"/>
+
+                            <!-- o toque no card inteiro já abre a TV ao vivo; o botão é só visual -->
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnGameAssistir"
+                                style="@style/Widget.MaterialComponents.Button"
+                                android:layout_width="match_parent"
+                                android:layout_height="42dp"
+                                android:clickable="false"
+                                android:focusable="false"
+                                android:text="Assistir ao vivo"
                                 android:textAllCaps="false"
                                 android:textColor="#000000"
                                 android:textSize="12.5sp"
@@ -468,154 +733,15 @@
                                 app:iconSize="14dp"
                                 app:cornerRadius="10dp"
                                 app:backgroundTint="#F5F3EF"
-                                app:rippleColor="#33000000"
-                                app:elevation="0dp"/>
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btnFeaturedDetalhes"
-                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                                android:layout_width="0dp"
-                                android:layout_weight="1"
-                                android:layout_height="match_parent"
-                                android:text="Detalhes"
-                                android:textAllCaps="false"
-                                android:textColor="#F5F3EF"
-                                android:textSize="12.5sp"
-                                android:textStyle="bold"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                app:icon="@android:drawable/ic_menu_info_details"
-                                app:iconTint="#F5F3EF"
-                                app:iconGravity="textStart"
-                                app:iconPadding="6dp"
-                                app:iconSize="14dp"
-                                app:cornerRadius="10dp"
-                                app:strokeColor="#66F5F3EF"
-                                app:strokeWidth="1dp"
-                                app:rippleColor="#22F5F3EF"
                                 app:elevation="0dp"/>
 
                         </LinearLayout>
 
                     </LinearLayout>
 
-                </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
 
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- ========= JOGO AO VIVO / PLACAR (Firebase) — card compacto ========= -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardGameBanner"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="20dp"
-                android:layout_marginEnd="20dp"
-                android:layout_marginTop="14dp"
-                android:visibility="gone"
-                android:clickable="true"
-                android:focusable="true"
-                app:cardCornerRadius="18dp"
-                app:cardElevation="8dp"
-                app:cardBackgroundColor="@android:color/transparent">
-
-                <FrameLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_game_card_v2">
-
-                    <ImageView
-                        android:id="@+id/imgGameBanner"
-                        android:layout_width="match_parent"
-                        android:layout_height="118dp"
-                        android:scaleType="centerCrop"
-                        android:alpha="0.35"/>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="118dp"
-                        android:orientation="horizontal"
-                        android:paddingStart="20dp"
-                        android:paddingEnd="20dp"
-                        android:gravity="center_vertical">
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <LinearLayout
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:gravity="center_vertical"
-                                android:orientation="horizontal">
-
-                                <View
-                                    android:layout_width="7dp"
-                                    android:layout_height="7dp"
-                                    android:layout_marginEnd="6dp"
-                                    android:background="@drawable/bg_live_dot"/>
-
-                                <TextView
-                                    android:id="@+id/tvGameBadge"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="Em breve"
-                                    android:textColor="#F5F3EF"
-                                    android:textSize="10sp"
-                                    android:textStyle="bold"
-                                    android:letterSpacing="0.1"/>
-
-                            </LinearLayout>
-
-                            <TextView
-                                android:id="@+id/tvGameTitle"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="6dp"
-                                android:text="Brasil x Escócia"
-                                android:textColor="#F5F3EF"
-                                android:textSize="17sp"
-                                android:textStyle="bold"
-                                android:fontFamily="sans-serif-medium"
-                                android:maxLines="1"
-                                android:ellipsize="end"/>
-
-                            <TextView
-                                android:id="@+id/tvGameDatetime"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="18 de Junho  •  16h00 (Brasília)"
-                                android:textColor="#E0DAD8"
-                                android:textSize="12sp"
-                                android:layout_marginTop="3dp"/>
-
-                            <TextView
-                                android:id="@+id/tvGameChannel"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="📺  Globo / SporTV"
-                                android:textColor="#F5F3EF"
-                                android:textSize="12sp"
-                                android:textStyle="bold"
-                                android:layout_marginTop="4dp"/>
-
-                        </LinearLayout>
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="▶"
-                            android:textColor="#F5F3EF"
-                            android:textSize="24sp"
-                            android:alpha="0.85"
-                            android:layout_marginStart="12dp"/>
-
-                    </LinearLayout>
-
-                </FrameLayout>
-
-            </com.google.android.material.card.MaterialCardView>
+            </FrameLayout>
 
             <!-- ========= CONTINUAR ASSISTINDO ========= -->
             <LinearLayout
@@ -974,15 +1100,5 @@
         app:layout_constraintBottom_toBottomOf="parent"/>
 
 
-    <!-- camada decorativa de tema sazonal — ver overlay_tema_decorativo.xml -->
-    <include
-        android:id="@+id/overlayTemaSazonal"
-        layout="@layout/overlay_tema_decorativo"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"/>
 
 </androidx.constraintlayout.widget.ConstraintLayout>
