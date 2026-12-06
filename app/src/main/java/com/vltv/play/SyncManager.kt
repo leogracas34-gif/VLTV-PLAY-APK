@@ -307,8 +307,19 @@ object SyncManager {
                 val seriesExistentes = try { db.streamDao().getAllSeries().associateBy { it.series_id } } catch (e: Exception) { emptyMap() }
                 val palavrasProibidas = listOf("XXX", "PORN", "ADULTO", "SEXO", "EROTICO", "🔞", "PORNÔ")
 
-                withTimeoutOrNull(15_000L) {
+                val aplicouPacoteDoBackend = withTimeoutOrNull(15_000L) {
                     aplicarPacoteInicial(db, dnsBackend, palavrasProibidas, vodsExistentes, seriesExistentes)
+                } ?: false
+
+                // ✅ NOVO (DNS digitado na aba Extreme, 1ª vez, backend sem catálogo desse
+                // servidor): em vez de a Home ficar vazia até o download completo terminar,
+                // baixa direto do servidor só as primeiras categorias de filmes e séries
+                // (chamadas pequenas) e grava no Room + memória. O resto continua em segundo
+                // plano, como sempre. Código de parceiro e aba Usuário não passam por aqui.
+                if (!aplicouPacoteDoBackend && XtreamApi.modoLogin(context) == XtreamApi.MODO_XTREAM) {
+                    withTimeoutOrNull(25_000L) {
+                        aplicarPacoteRapidoXtream(context, db, palavrasProibidas, vodsExistentes, seriesExistentes)
+                    }
                 }
             }
         } catch (e: CancellationException) {
@@ -770,8 +781,8 @@ object SyncManager {
     private suspend fun aplicarPacoteInicial(
         db: AppDatabase, dns: String, palavrasProibidas: List<String>,
         vodsExistentes: Map<Int, VodEntity>, seriesExistentes: Map<Int, SeriesEntity>
-    ) {
-        coroutineScope {
+    ): Boolean {
+        return coroutineScope {
             // ✅ CORRIGIDO (só algumas abas carregavam na hora): Top 10 / Top 10 Brasil /
             // Novidades / selos só eram aplicados no FIM da sincronização (depois de baixar o
             // catálogo COMPLETO), então essas fileiras ficavam vazias até lá. Agora o /home
@@ -790,7 +801,7 @@ object SyncManager {
             val pacote = HomeApiClient.buscarCatalogoInicial(dns)
             if (pacote == null) {
                 homeJob.cancel()
-                return@coroutineScope
+                return@coroutineScope false
             }
             sincronizarVod(db, pacote.vodArray, palavrasProibidas, vodsExistentes)
             sincronizarSeries(db, pacote.seriesArray, palavrasProibidas, seriesExistentes)
@@ -812,7 +823,89 @@ object SyncManager {
             ContentRepository.atualizarSeries(db.streamDao().getAllSeries())
             Log.d("SyncManager", "⚡ pacote inicial aplicado: ${pacote.vodArray.length()} filmes, ${pacote.seriesArray.length()} séries (home do backend: ${if (home != null && homeTemDados(home)) "aplicada" else "sem dados"})")
             notificarOuvintes()
+            true
         }
+    }
+
+    // ✅ NOVO: pacote rápido direto do servidor Xtream (só aba Extreme, DNS digitado, quando o
+    // backend ainda não tem o catálogo desse servidor). Baixa as 5 primeiras categorias de
+    // filmes e de séries (cada uma é uma chamada pequena, em paralelo), grava no Room,
+    // atualiza a memória e avisa a Home. Canais ao vivo não entram aqui: a tela de Ao Vivo já
+    // busca por categoria direto no servidor. Não marca a sincronização como completa — o
+    // download completo segue normalmente em segundo plano.
+    private suspend fun aplicarPacoteRapidoXtream(
+        context: Context, db: AppDatabase, palavrasProibidas: List<String>,
+        vodsExistentes: Map<Int, VodEntity>, seriesExistentes: Map<Int, SeriesEntity>
+    ) {
+        val prefs = context.getSharedPreferences("vltv_prefs", Context.MODE_PRIVATE)
+        val dns = prefs.getString("dns", "") ?: ""
+        val user = prefs.getString("username", "") ?: ""
+        val pass = prefs.getString("password", "") ?: ""
+        if (dns.isBlank() || user.isEmpty() || pass.isEmpty()) return
+
+        coroutineScope {
+            val vodJob = async(Dispatchers.IO) {
+                baixarPrimeirasCategorias(dns, user, pass, "get_vod_categories", "get_vod_streams", palavrasProibidas)
+            }
+            val seriesJob = async(Dispatchers.IO) {
+                baixarPrimeirasCategorias(dns, user, pass, "get_series_categories", "get_series", palavrasProibidas)
+            }
+            val vodArray = vodJob.await()
+            val seriesArray = seriesJob.await()
+            if (vodArray.length() == 0 && seriesArray.length() == 0) return@coroutineScope
+
+            sincronizarVod(db, vodArray, palavrasProibidas, vodsExistentes)
+            sincronizarSeries(db, seriesArray, palavrasProibidas, seriesExistentes)
+
+            ContentRepository.atualizarVods(db.streamDao().getAllVods())
+            ContentRepository.atualizarSeries(db.streamDao().getAllSeries())
+            Log.d("SyncManager", "⚡ pacote rápido Xtream aplicado: ${vodArray.length()} filmes, ${seriesArray.length()} séries")
+            notificarOuvintes()
+        }
+    }
+
+    // Lê a lista de categorias e baixa os itens das 5 primeiras (ignorando as adultas), em
+    // paralelo. Nunca lança erro: se algo falhar devolve o que conseguiu (ou vazio).
+    private suspend fun baixarPrimeirasCategorias(
+        dns: String, user: String, pass: String,
+        acaoCategorias: String, acaoItens: String, palavrasProibidas: List<String>
+    ): JSONArray = withContext(Dispatchers.IO) {
+        val limiteCategorias = 5
+        val resultado = JSONArray()
+        try {
+            val categorias = buscarArrayXtream(dns, user, pass, acaoCategorias)
+            val ids = mutableListOf<String>()
+            for (i in 0 until categorias.length()) {
+                if (ids.size >= limiteCategorias) break
+                val categoria = categorias.getJSONObject(i)
+                val nomeCategoria = categoria.optString("category_name").uppercase()
+                if (palavrasProibidas.any { nomeCategoria.contains(it) }) continue
+                val id = categoria.optString("category_id")
+                if (id.isNotEmpty()) ids.add(id)
+            }
+            coroutineScope {
+                val jobs = ids.map { id ->
+                    async {
+                        try {
+                            buscarArrayXtream(dns, user, pass, acaoItens, id)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            JSONArray()
+                        }
+                    }
+                }
+                for (job in jobs) {
+                    val itens = job.await()
+                    for (i in 0 until itens.length()) resultado.put(itens.getJSONObject(i))
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+        resultado
     }
 
     private fun homeTemDados(h: HomeApiClient.HomeCatalogo): Boolean =
@@ -820,13 +913,14 @@ object SyncManager {
         h.top10FilmesBrasilRank.isNotEmpty() || h.top10SeriesBrasilRank.isNotEmpty() ||
         h.novidadeFilmesData.isNotEmpty() || h.novidadeSeriesData.isNotEmpty()
 
-    private fun baixarJsonXtream(dns: String, user: String, pass: String, action: String): String {
+    private fun baixarJsonXtream(dns: String, user: String, pass: String, action: String, categoriaId: String? = null): String {
         val base = dns.trim().removeSuffix("/")
-        val url = "$base/player_api.php".toHttpUrl().newBuilder()
+        val builder = "$base/player_api.php".toHttpUrl().newBuilder()
             .addQueryParameter("username", user)
             .addQueryParameter("password", pass)
             .addQueryParameter("action", action)
-            .build()
+        if (categoriaId != null) builder.addQueryParameter("category_id", categoriaId)
+        val url = builder.build()
         val request = Request.Builder().url(url).build()
         clienteXtream.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} em $action")
@@ -834,8 +928,8 @@ object SyncManager {
         }
     }
 
-    private fun buscarArrayXtream(dns: String, user: String, pass: String, action: String): JSONArray {
-        return JSONArray(baixarJsonXtream(dns, user, pass, action))
+    private fun buscarArrayXtream(dns: String, user: String, pass: String, action: String, categoriaId: String? = null): JSONArray {
+        return JSONArray(baixarJsonXtream(dns, user, pass, action, categoriaId))
     }
 
     // ✅ NOVO — helpers de leitura "JSON tem prioridade, existente é
