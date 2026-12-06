@@ -31,10 +31,10 @@
      - Os 4 atalhos (Ao vivo/Filmes/Séries/Downloads) viraram um único
        painel "dock" flutuante que sobrepõe a base do banner, em vez de
        4 cards soltos.
-     - Destaque da Semana (Firebase) virou um card editorial: imagem no
+     - Destaque da Semana (VPS) virou um card editorial: imagem no
        topo + bloco de texto sólido embaixo (mais legível que texto em
        cima da imagem com scrim).
-     - Jogos retrô e Jogo ao vivo (Firebase) continuam como cards
+     - Jogos retrô e Jogo ao vivo (VPS) continuam como cards
        compactos, só que redesenhados (cantos maiores, degradê novo).
      - Cabeçalhos de fileira padronizados com uma pill de destaque
        (TOP 10 / NOVO) em vez da barrinha colorida simples.
@@ -333,7 +333,7 @@
                  Os dois cards têm EXATAMENTE a mesma altura (344dp) e ficam um
                  em cima do outro dentro deste FrameLayout. Assim, ao alternar
                  (modo "intercalar"), a tela não dá pulo: só o fade muda.
-                 Tudo vem da VPS (/lg/config) — nada de Firebase/file base. -->
+                 Tudo vem da VPS (/lg/config) — tudo centralizado na VPS. -->
             <FrameLayout
                 android:id="@+id/bannerSlot"
                 android:layout_width="match_parent"

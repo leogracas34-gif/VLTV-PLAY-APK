@@ -561,7 +561,7 @@
 
             <!-- (o "Destaque da semana" fica ao lado do banner, na linha de cima — igual à LG) -->
 
-            <!-- BANNER JOGO AO VIVO / PLACAR (Firebase Remote Config) —
+            <!-- BANNER JOGO AO VIVO / PLACAR (VPS) —
                  layout remodelado: cantos mais arredondados, faixa
                  "AO VIVO" com ponto pulsante quando game_banner_is_live,
                  tipografia realinhada ao restante do app. Mesmos
