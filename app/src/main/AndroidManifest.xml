@@ -71,7 +71,7 @@
              direta do app (a SplashActivity que navega até ela). -->
         <activity
             android:name=".LoginActivity"
-            android:exported="true"
+            android:exported="false"
             android:theme="@style/Theme.VLTVPlay"
             android:screenOrientation="unspecified" />
 
@@ -86,7 +86,7 @@
         <activity
             android:name=".HomeActivity"
             android:banner="@drawable/banner_vltv"
-            android:exported="true"
+            android:exported="false"
             android:screenOrientation="unspecified" />
 
         <!-- ✅ CORRIGIDO: adicionado supportsPictureInPicture e
