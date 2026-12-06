@@ -26,7 +26,7 @@ import java.util.concurrent.ConcurrentHashMap
  * então cada time só é buscado uma vez por sessão do app.
  *
  * USO:
- *   val url = EscudoHelper.buscarEscudoUrl("Flamengo")
+ *   val url = EscudoHelper.buscarEscudoUrl("Flamengo")   // endereço na Wikipédia (plano B)
  *   if (url != null) Glide.with(context).load(url).into(imageView)
  *
  *   // Para compor imagens, use:
@@ -164,16 +164,45 @@ object EscudoHelper {
         "universidad central" to "Universidad Central Fútbol Club"
     )
 
-    // Cache em memória: nome buscado → URL do escudo (ou null se não encontrado)
-    private val cache = ConcurrentHashMap<String, String?>()
+    // Cache em memória: artigo → URL do escudo. SÓ guarda sucesso (ConcurrentHashMap não aceita valor nulo,
+    // e uma falha de rede passageira não pode ficar "gravada" como se o time não tivesse escudo).
+    private val cache = ConcurrentHashMap<String, String>()
 
-    // Cache em memória: nome normalizado → artigo achado pela busca da Wikipédia (null = não é clube / não achou)
-    private val artigoBuscadoCache = java.util.Collections.synchronizedMap(HashMap<String, String?>())
+    // Cache em memória: nome normalizado → artigo achado pela busca da Wikipédia (só sucesso)
+    private val artigoBuscadoCache = ConcurrentHashMap<String, String>()
 
-    // Cache em memória: URL do escudo → Bitmap já baixado e decodificado
-    private val bitmapCache = ConcurrentHashMap<String, Bitmap?>()
+    // Cache em memória: URL do escudo → Bitmap já baixado e decodificado (só sucesso)
+    private val bitmapCache = ConcurrentHashMap<String, Bitmap>()
+
+    // Falhas ficam "de molho" por pouco tempo (1 min) para não martelar a Wikipédia, e depois tenta de novo.
+    private val falhouAte = ConcurrentHashMap<String, Long>()
+    private const val ESPERA_APOS_FALHA_MS = 60_000L
+    private fun emEspera(chave: String): Boolean = (falhouAte[chave] ?: 0L) > System.currentTimeMillis()
+    private fun marcarFalha(chave: String) { falhouAte[chave] = System.currentTimeMillis() + ESPERA_APOS_FALHA_MS }
 
     private val client = SharedHttpClient.client
+
+    // ── Cópia dos escudos na VPS ────────────────────────────────────────────────────────────────
+    // A VPS (serviço "vltv-escudos") busca cada escudo na Wikipédia UMA vez, reduz (WebP de até 320 px, ~10-20 KB)
+    // e guarda no disco. O app pede PRIMEIRO à VPS (rápida e sempre no ar); só se ela não tiver/estiver fora do ar
+    // é que cai na Wikipédia direto, como era antes.
+    private const val ESCUDO_VPS_BASE = "https://tv.vltvplay.tech/escudo/"
+
+    /** Endereço do escudo na VPS para um time (ex.: "Palmeiras"). */
+    fun urlEscudoVps(nomeTime: String): String =
+        ESCUDO_VPS_BASE + "?n=" + java.net.URLEncoder.encode(nomeTime.trim(), "UTF-8")
+
+    /** Baixa o escudo já reduzido da VPS. Retorna null se a VPS não tiver ou estiver fora do ar. */
+    suspend fun buscarEscudoVpsBitmap(nomeTime: String): Bitmap? {
+        val chave = normalizar(nomeTime)
+        if (chave.isBlank()) return null
+        val url = urlEscudoVps(nomeTime)
+        bitmapCache[url]?.let { return it }
+        if (emEspera("v:$chave")) return null
+        val bitmap = withContext(Dispatchers.IO) { baixarBitmap(url) }
+        if (bitmap != null) bitmapCache[url] = bitmap else marcarFalha("v:$chave")
+        return bitmap
+    }
 
     /**
      * Busca a URL da imagem do escudo do time. Faz chamada de rede na primeira
@@ -186,19 +215,22 @@ object EscudoHelper {
     suspend fun buscarEscudoUrl(nomeTime: String): String? {
         val chave = normalizar(nomeTime)
         if (chave.isBlank()) return null
-        // ✅ NOVO: time fora do mapa → procura o artigo do clube na Wikipédia (mesma lógica do app da TV).
+        // Time fora do mapa → procura o artigo do clube na Wikipédia (mesma lógica do app da TV).
         val artigo = resolverArtigo(chave)
             ?: artigoBuscadoCache[chave]
-            ?: (if (artigoBuscadoCache.containsKey(chave)) null
-                else withContext(Dispatchers.IO) { buscarArtigoPorNome(nomeTime) }.also { artigoBuscadoCache[chave] = it })
+            ?: run {
+                if (emEspera("a:$chave")) return null
+                val achado = withContext(Dispatchers.IO) { buscarArtigoPorNome(nomeTime) }
+                if (achado != null) artigoBuscadoCache[chave] = achado else marcarFalha("a:$chave")
+                achado
+            }
             ?: return null
 
         cache[artigo]?.let { return it }
-        // Também cobre o caso em que já buscamos esse artigo e confirmamos null
-        if (cache.containsKey(artigo)) return null
+        if (emEspera("u:$artigo")) return null
 
         val url = withContext(Dispatchers.IO) { buscarThumbnailWikipedia(artigo) }
-        cache[artigo] = url
+        if (url != null) cache[artigo] = url else marcarFalha("u:$artigo")
         return url
     }
 
@@ -214,13 +246,13 @@ object EscudoHelper {
      * download/decode falhar.
      */
     suspend fun buscarEscudoBitmap(nomeTime: String): Bitmap? {
-        val url = buscarEscudoUrl(nomeTime) ?: return null
+        buscarEscudoVpsBitmap(nomeTime)?.let { return it }   // 1º a cópia da VPS
+        val url = buscarEscudoUrl(nomeTime) ?: return null    // 2º a Wikipédia direto (como era antes)
 
         bitmapCache[url]?.let { return it }
-        if (bitmapCache.containsKey(url)) return null
 
         val bitmap = withContext(Dispatchers.IO) { baixarBitmap(url) }
-        bitmapCache[url] = bitmap
+        if (bitmap != null) bitmapCache[url] = bitmap
         return bitmap
     }
 
@@ -255,24 +287,26 @@ object EscudoHelper {
     }
 
     private fun buscarThumbnailWikipedia(artigo: String): String? {
-        return try {
-            val artigoCodificado = java.net.URLEncoder.encode(artigo.replace(" ", "_"), "UTF-8")
-            val url = "https://pt.wikipedia.org/api/rest_v1/page/summary/$artigoCodificado"
-            val request = Request.Builder()
-                .url(url)
-                .header("User-Agent", "VLTVPlay/1.0")
-                .build()
-
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return null
-                val body = response.body?.string() ?: return null
-                val json = JSONObject(body)
-                val thumbnail = json.optJSONObject("thumbnail") ?: return null
-                thumbnail.optString("source").takeIf { it.isNotBlank() }
-            }
-        } catch (e: Exception) {
-            null
+        val artigoCodificado = java.net.URLEncoder.encode(artigo.replace(" ", "_"), "UTF-8")
+        val url = "https://pt.wikipedia.org/api/rest_v1/page/summary/$artigoCodificado"
+        // 2 tentativas: um soluço de rede (ou limite momentâneo da Wikipédia) não pode derrubar o escudo.
+        for (tentativa in 1..2) {
+            try {
+                val request = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", "VLTVPlay/1.0")
+                    .build()
+                val achou = client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) return@use null
+                    val body = response.body?.string() ?: return@use null
+                    val thumbnail = JSONObject(body).optJSONObject("thumbnail") ?: return@use null
+                    thumbnail.optString("source").takeIf { it.isNotBlank() }
+                }
+                if (achou != null) return achou
+            } catch (e: Exception) { /* tenta de novo */ }
+            if (tentativa == 1) try { Thread.sleep(600) } catch (e: InterruptedException) { return null }
         }
+        return null
     }
 
     /**

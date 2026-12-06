@@ -2220,19 +2220,54 @@ class HomeActivity : AppCompatActivity() {
     private suspend fun buscarEscudoBitmap(nomeTime: String, tamanhoPx: Int): Bitmap? {
         if (nomeTime.isBlank()) return null
         escudoBitmapCache[nomeTime]?.let { return it }
-        return try {
-            val badgeUrl = EscudoHelper.buscarEscudoUrl(nomeTime) ?: return null
-            val bitmap = withContext(Dispatchers.IO) {
+        // 1º: a cópia reduzida que a VPS guarda (rápida e sempre no ar). Só cai na Wikipédia se a VPS não tiver.
+        try { EscudoHelper.buscarEscudoVpsBitmap(nomeTime) } catch (e: Exception) { null }?.let {
+            escudoBitmapCache[nomeTime] = it
+            return it
+        }
+        val badgeUrl = try { EscudoHelper.buscarEscudoUrl(nomeTime) } catch (e: Exception) { null } ?: return null
+        // 1ª tentativa: Glide (redimensiona e guarda em disco). Prazo maior (antes 4 s, curto demais em rede móvel).
+        var bitmap: Bitmap? = try {
+            withContext(Dispatchers.IO) {
                 Glide.with(applicationContext)
                     .asBitmap()
                     .load(badgeUrl)
                     .diskCacheStrategy(DiskCacheStrategy.ALL)
                     .submit(tamanhoPx, tamanhoPx)
-                    .get(4, TimeUnit.SECONDS)
+                    .get(12, TimeUnit.SECONDS)
             }
-            escudoBitmapCache[nomeTime] = bitmap
-            bitmap
         } catch (e: Exception) { null }
+        // 2ª tentativa: download direto (OkHttp, com User-Agent próprio, que a Wikimedia aceita melhor).
+        if (bitmap == null) bitmap = try { EscudoHelper.buscarEscudoBitmap(nomeTime) } catch (e: Exception) { null }
+        if (bitmap != null) escudoBitmapCache[nomeTime] = bitmap
+        return bitmap
+    }
+
+    // Se algum escudo não veio (rede instável, Wikipédia lenta), tenta de novo em segundo plano (a cada 15 s, até
+    // 5 vezes) e troca o círculo com a sigla pelo escudo assim que chegar — sem precisar reabrir o app.
+    private fun reTentarEscudosFaltando(gamesJson: String) {
+        if (gameRotationList.none { it.crestHome == null || it.crestAway == null }) return
+        gameBannerCrestJob?.cancel()
+        gameBannerCrestJob = lifecycleScope.launch(Dispatchers.IO) {
+            val tamanhoPx = 96.dp
+            for (rodada in 1..5) {
+                delay(15_000L)
+                val atual = withContext(Dispatchers.Main) {
+                    if (isFinishing || isDestroyed || ultimoGamesJsonAplicado != gamesJson) null else gameRotationList
+                } ?: return@launch
+                if (atual.none { it.crestHome == null || it.crestAway == null }) return@launch
+                val novos = atual.map { j ->
+                    val casa = j.crestHome ?: try { buscarEscudoBitmap(j.info.team_home, tamanhoPx) } catch (e: Exception) { null }
+                    val fora = j.crestAway ?: try { buscarEscudoBitmap(j.info.team_away, tamanhoPx) } catch (e: Exception) { null }
+                    j.copy(crestHome = casa, crestAway = fora)
+                }
+                withContext(Dispatchers.Main) {
+                    if (isFinishing || isDestroyed || ultimoGamesJsonAplicado != gamesJson) return@withContext
+                    gameRotationList = novos
+                    if (gameRotationIndex in novos.indices) mostrarJogoRotacao(gameRotationIndex)
+                }
+            }
+        }
     }
 
     private fun montarTituloComEscudos(
@@ -2501,6 +2536,7 @@ class HomeActivity : AppCompatActivity() {
                     iniciarRotacaoJogos()
                     ultimoGamesJsonAplicado = gamesJson
                     aplicarModoBanners()
+                    reTentarEscudosFaltando(gamesJson)
 
                     card.setOnClickListener {
                         val intent = Intent(this@HomeActivity, LiveTvActivity::class.java)
