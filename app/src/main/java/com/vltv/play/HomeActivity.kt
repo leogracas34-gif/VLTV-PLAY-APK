@@ -132,6 +132,11 @@ class HomeActivity : AppCompatActivity() {
     private var montandoGamesJson: String? = null
     private var pulsoAoVivo: android.animation.ObjectAnimator? = null
 
+    // ✅ NOVO: "Ao vivo" automático na hora do jogo + placar/minuto em tempo real (PlacarAoVivo.kt; a VPS consulta a ESPN).
+    private val aoVivoResp = mutableMapOf<String, PlacarAoVivo.Resp>()   // jogo -> última resposta da VPS
+    private val placarMostrado = mutableMapOf<String, String>()          // jogo -> último placar desenhado (para animar o gol)
+    private var vigiaPlacarJob: kotlinx.coroutines.Job? = null
+
     private data class GameDisplayReady(
         val info: GameInfo,
         val crestHome: Bitmap?,
@@ -2603,49 +2608,9 @@ class HomeActivity : AppCompatActivity() {
         // Card novo do celular (escudos em cima, informações embaixo). Na TV o layout antigo continua.
         val novoDesenho = card.findViewById<View>(R.id.ivGameCrestHome) != null
 
-        val tvBadge = card.findViewById<TextView>(R.id.tvGameBadge)
-        val statusTexto = if (info.is_live) "Ao vivo" else "Em breve"
-        tvBadge.text = if (info.competition.isNotBlank()) "⚽  ${info.competition}  •  $statusTexto" else "⚽  $statusTexto"
-        pulsoAoVivo?.cancel()
-        pulsoAoVivo = null
-        tvBadge.alpha = 1f
-        if (info.is_live) {
-            if (novoDesenho) {
-                tvBadge.setBackgroundResource(R.drawable.bg_game_badge_live)
-                tvBadge.setTextColor(android.graphics.Color.WHITE)
-            } else {
-                tvBadge.setBackgroundColor(android.graphics.Color.parseColor("#CC1B5E20"))
-                tvBadge.setTextColor(android.graphics.Color.parseColor("#00FF88"))
-            }
-            // Selo "Ao vivo" pulsando de leve.
-            pulsoAoVivo = android.animation.ObjectAnimator.ofFloat(tvBadge, "alpha", 1f, 0.45f).apply {
-                duration = 900
-                repeatMode = android.animation.ValueAnimator.REVERSE
-                repeatCount = android.animation.ValueAnimator.INFINITE
-                start()
-            }
-        } else {
-            if (novoDesenho) {
-                tvBadge.setBackgroundResource(R.drawable.bg_featured_tag_v2)
-                tvBadge.setTextColor(android.graphics.Color.parseColor("#F5F3EF"))
-            } else {
-                tvBadge.setBackgroundColor(android.graphics.Color.parseColor("#402C2C2A"))
-                tvBadge.setTextColor(android.graphics.Color.parseColor("#F5F3EF"))
-            }
-        }
-
-        val placarFmt = formatarPlacar(info.score)
-
         if (novoDesenho) {
             card.findViewById<TextView>(R.id.tvGameTeamHome).text = info.team_home
             card.findViewById<TextView>(R.id.tvGameTeamAway).text = info.team_away
-            // Centro: placar (se digitado no painel), "×" (ao vivo sem placar) ou o horário do jogo.
-            card.findViewById<TextView>(R.id.tvGameCenter).text = when {
-                placarFmt.isNotEmpty() -> placarFmt
-                info.is_live -> "×"
-                info.time.isNotBlank() -> info.time
-                else -> "×"
-            }
             preencherEscudo(
                 card.findViewById(R.id.ivGameCrestHome), card.findViewById(R.id.tvGameSiglaHome),
                 jogo.crestHome, info.team_home
@@ -2654,16 +2619,9 @@ class HomeActivity : AppCompatActivity() {
                 card.findViewById(R.id.ivGameCrestAway), card.findViewById(R.id.tvGameSiglaAway),
                 jogo.crestAway, info.team_away
             )
-        } else {
-            val tvGameTitle = card.findViewById<TextView>(R.id.tvGameTitle)
-            val tamanhoPx = 28.dp
-            tvGameTitle.text = if (jogo.crestHome != null || jogo.crestAway != null)
-                montarTituloComEscudos(info.team_home, info.team_away, jogo.crestHome, jogo.crestAway, tamanhoPx, info.score)
-            else if (placarFmt.isNotEmpty())
-                "${info.team_home}  $placarFmt  ${info.team_away}"
-            else
-                "${info.team_home}  ×  ${info.team_away}"
         }
+        // Selo (Ao vivo / Em breve / Encerrado), minuto e placar do meio: automáticos. O vigia refaz só esta parte a cada ~20 s.
+        desenharStatusJogo(card, jogo)
 
         val datetime = buildString {
             if (info.date.isNotBlank()) append(info.date)
@@ -2698,6 +2656,158 @@ class HomeActivity : AppCompatActivity() {
             Glide.with(this).clear(imgFundo)
             imgFundo.setImageDrawable(null)
             if (novoDesenho) { imgFundo.visibility = View.GONE; scrim?.visibility = View.GONE }
+        }
+    }
+
+    // ───────────────────────────────────────────────────────────────────
+    // ✅ NOVO: Ao vivo automático + placar em tempo real.
+    // O painel só precisa de times, data e hora (Brasília). Chegou a hora do jogo, o selo vira "Ao vivo" sozinho
+    // (só se o placar estiver ativo no painel) e o app pergunta à VPS (a cada ~20 s) o placar e o minuto.
+    // O "ao vivo" marcado à mão no painel continua valendo. Sem resposta da VPS: relógio + placar digitado no painel.
+    // ───────────────────────────────────────────────────────────────────
+    private fun situacaoDoJogo(info: GameInfo): PlacarAoVivo.Situacao {
+        if (!PlacarAoVivo.AUTOMATICO) {
+            return PlacarAoVivo.Situacao(info.is_live, "Em breve", "", PlacarAoVivo.formatarPlacar(info.score), 0L)
+        }
+        val ini = PlacarAoVivo.inicioDoJogo(info.date, info.time)
+        val resp = if (ini != 0L) aoVivoResp[PlacarAoVivo.chave(info.team_home, info.team_away, ini)] else null
+        return PlacarAoVivo.situacao(info.is_live, info.score, info.date, info.time, resp)
+    }
+
+    // Desenha só o que muda durante o jogo (selo, minuto e placar). Não mexe em escudos nem no fundo: não pisca.
+    private fun desenharStatusJogo(card: View, jogo: GameDisplayReady) {
+        if (isFinishing || isDestroyed) return
+        val info = jogo.info
+        val novoDesenho = card.findViewById<View>(R.id.ivGameCrestHome) != null
+        val sit = situacaoDoJogo(info)
+        val tvBadge = card.findViewById<TextView>(R.id.tvGameBadge) ?: return
+
+        val statusTexto = if (sit.vivo) {
+            if (sit.minuto.isNotBlank()) "Ao vivo  ·  ${sit.minuto}" else "Ao vivo"
+        } else sit.rotulo
+        tvBadge.text = if (info.competition.isNotBlank()) "⚽  ${info.competition}  •  $statusTexto" else "⚽  $statusTexto"
+
+        if (sit.vivo) {
+            if (novoDesenho) {
+                tvBadge.setBackgroundResource(R.drawable.bg_game_badge_live)
+                tvBadge.setTextColor(android.graphics.Color.WHITE)
+            } else {
+                tvBadge.setBackgroundColor(android.graphics.Color.parseColor("#CC1B5E20"))
+                tvBadge.setTextColor(android.graphics.Color.parseColor("#00FF88"))
+            }
+            // Selo "Ao vivo" pulsando de leve (se já está pulsando, não reinicia).
+            if (pulsoAoVivo?.isRunning != true) {
+                pulsoAoVivo = android.animation.ObjectAnimator.ofFloat(tvBadge, "alpha", 1f, 0.45f).apply {
+                    duration = 900
+                    repeatMode = android.animation.ValueAnimator.REVERSE
+                    repeatCount = android.animation.ValueAnimator.INFINITE
+                    start()
+                }
+            }
+        } else {
+            pulsoAoVivo?.cancel()
+            pulsoAoVivo = null
+            tvBadge.alpha = 1f
+            if (novoDesenho) {
+                tvBadge.setBackgroundResource(R.drawable.bg_featured_tag_v2)
+                tvBadge.setTextColor(android.graphics.Color.parseColor("#F5F3EF"))
+            } else {
+                tvBadge.setBackgroundColor(android.graphics.Color.parseColor("#402C2C2A"))
+                tvBadge.setTextColor(android.graphics.Color.parseColor("#F5F3EF"))
+            }
+        }
+
+        val placarFmt = sit.placar
+        if (novoDesenho) {
+            // Centro: placar, "×" (ao vivo/encerrado sem placar) ou o horário do jogo.
+            val tvCentro = card.findViewById<TextView>(R.id.tvGameCenter)
+            tvCentro.text = when {
+                placarFmt.isNotEmpty() -> placarFmt
+                sit.vivo -> "×"
+                sit.rotulo == "Encerrado" || sit.rotulo == "Adiado" -> "×"
+                info.time.isNotBlank() -> info.time
+                else -> "×"
+            }
+            // Gol: o placar mudou durante o jogo -> o número dá uma "pulada" por alguns segundos.
+            val chaveJogo = PlacarAoVivo.chave(info.team_home, info.team_away, sit.inicio)
+            val antes = placarMostrado[chaveJogo]
+            placarMostrado[chaveJogo] = placarFmt
+            if (sit.vivo && placarFmt.isNotEmpty() && !antes.isNullOrEmpty() && antes != placarFmt) {
+                android.animation.ObjectAnimator.ofPropertyValuesHolder(
+                    tvCentro,
+                    android.animation.PropertyValuesHolder.ofFloat("scaleX", 1f, 1.3f, 1f),
+                    android.animation.PropertyValuesHolder.ofFloat("scaleY", 1f, 1.3f, 1f)
+                ).apply { duration = 700; repeatCount = 2; start() }
+            }
+        } else {
+            val tvGameTitle = card.findViewById<TextView>(R.id.tvGameTitle)
+            val tamanhoPx = 28.dp
+            tvGameTitle.text = if (jogo.crestHome != null || jogo.crestAway != null)
+                montarTituloComEscudos(info.team_home, info.team_away, jogo.crestHome, jogo.crestAway, tamanhoPx, placarFmt)
+            else if (placarFmt.isNotEmpty())
+                "${info.team_home}  $placarFmt  ${info.team_away}"
+            else
+                "${info.team_home}  ×  ${info.team_away}"
+        }
+    }
+
+    // Com a Home na tela: a cada ~20 s pergunta à VPS o placar dos jogos da lista e atualiza o card.
+    private fun iniciarVigiaPlacar() {
+        vigiaPlacarJob?.cancel()
+        vigiaPlacarJob = lifecycleScope.launch(Dispatchers.Main) {
+            while (isActive) {
+                try {
+                    cicloPlacarAoVivo()
+                } catch (ce: kotlinx.coroutines.CancellationException) {
+                    throw ce
+                } catch (e: Exception) {
+                    android.util.Log.w("VLTV_AoVivo", "ciclo do placar: ${e.message}")
+                }
+                delay(PlacarAoVivo.INTERVALO_CONSULTA_MS)
+            }
+        }
+    }
+
+    private fun pararVigiaPlacar() {
+        vigiaPlacarJob?.cancel()
+        vigiaPlacarJob = null
+    }
+
+    private suspend fun cicloPlacarAoVivo() {
+        if (isFinishing || isDestroyed) return
+        if (!placarAtivoVps || bannerModo == "destaque" || gameRotationList.isEmpty()) return
+        if (PlacarAoVivo.AUTOMATICO) {
+            for (jogo in gameRotationList.toList()) consultarJogoAoVivo(jogo.info)
+        }
+        // Reavalia o relógio (chegou a hora do jogo -> Ao vivo) e atualiza o jogo que está na tela.
+        val card = binding.cardGameBanner ?: return
+        if (gameRotationIndex in gameRotationList.indices) desenharStatusJogo(card, gameRotationList[gameRotationIndex])
+    }
+
+    private suspend fun consultarJogoAoVivo(info: GameInfo) {
+        val ini = PlacarAoVivo.inicioDoJogo(info.date, info.time)
+        if (!PlacarAoVivo.deveConsultar(ini)) return
+        val chave = PlacarAoVivo.chave(info.team_home, info.team_away, ini)
+        try {
+            val url = PlacarAoVivo.montarUrl(info.team_home, info.team_away, ini)
+            val bruto = withContext(Dispatchers.IO) { fetchUrlComTimeout(url, 6000) }
+            val j = JSONObject(bruto)
+            val agoraServidor = j.optLong("agora", 0L)
+            if (agoraServidor > 0L) PlacarAoVivo.desvioRelogioMs = agoraServidor - System.currentTimeMillis()
+            aoVivoResp[chave] = PlacarAoVivo.Resp(
+                achou = j.optBoolean("achou", false),
+                estado = j.optString("estado", ""),
+                minuto = j.optString("minuto", ""),
+                aviso = j.optString("aviso", ""),
+                placarCasa = if (j.has("placar_casa")) j.optInt("placar_casa", -1) else -1,
+                placarFora = if (j.has("placar_fora")) j.optInt("placar_fora", -1) else -1,
+                recebidoEm = System.currentTimeMillis()
+            )
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            // Falhou (sem internet, VPS fora do ar): fica com o último estado; sem nenhum, vale o relógio + painel.
+            android.util.Log.w("VLTV_AoVivo", "sem resposta da VPS: ${e.message}")
         }
     }
 
@@ -3139,6 +3249,7 @@ class HomeActivity : AppCompatActivity() {
         TvHomeChrome.aplicar(this, currentProfile, currentProfileIcon)
         atualizarConfigSelos()
         iniciarVigiaDestaque()
+        iniciarVigiaPlacar()
         try {
             val prefs = getSharedPreferences("vltv_prefs", Context.MODE_PRIVATE)
             currentProfile = prefs.getString("last_profile_name", currentProfile) ?: "Padrao"
@@ -3174,6 +3285,7 @@ class HomeActivity : AppCompatActivity() {
     override fun onPause() {
         vigiaAtualizacaoJob?.cancel()
         pararVigiaDestaque()
+        pararVigiaPlacar()
         super.onPause()
         bannerHandler.removeCallbacksAndMessages(null)
         gameRotationHandler.removeCallbacksAndMessages(null)
