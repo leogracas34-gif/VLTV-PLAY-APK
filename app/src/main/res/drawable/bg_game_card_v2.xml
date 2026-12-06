@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- NOVO HOME — card "Jogo ao vivo / placar" (Firebase Remote Config)
+<!-- NOVO HOME — card "Jogo ao vivo / placar" (VPS)
      redesenhado: degradê vermelho da marca (brand_red*), cantos 18dp,
      filete sutil claro por cima. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
