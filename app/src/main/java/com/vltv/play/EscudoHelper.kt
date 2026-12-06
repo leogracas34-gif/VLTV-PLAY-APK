@@ -29,7 +29,7 @@ import java.util.concurrent.ConcurrentHashMap
  *   val url = EscudoHelper.buscarEscudoUrl("Flamengo")
  *   if (url != null) Glide.with(context).load(url).into(imageView)
  *
- *   // Para compor imagens (ex: ConfrontoImageHelper), use:
+ *   // Para compor imagens, use:
  *   val bitmap = EscudoHelper.buscarEscudoBitmap("Flamengo")
  */
 object EscudoHelper {
@@ -204,7 +204,7 @@ object EscudoHelper {
 
     /**
      * Busca o escudo do time já como Bitmap decodificado (URL + download + decode).
-     * Útil para composição de imagens (ex: ConfrontoImageHelper), onde precisamos
+     * Útil para composição de imagens, onde precisamos
      * do bitmap em memória e não apenas da URL para um ImageView/Glide.
      *
      * Cacheia o bitmap por URL, então times repetidos em confrontos diferentes

@@ -68,9 +68,6 @@ import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
-import com.google.firebase.Firebase
-import com.google.firebase.remoteconfig.remoteConfig
-import com.google.firebase.remoteconfig.remoteConfigSettings
 
 class HomeActivity : AppCompatActivity() {
 
@@ -127,11 +124,10 @@ class HomeActivity : AppCompatActivity() {
     //   banner_modo  "ambos" | "destaque" | "placar" | "intercalar"
     //   placar_ativo "true" | "false"     placar_jogos  lista de jogos (JSON)
     private var bannerModo = "ambos"
-    private var placarVemDaVps = false          // false = VPS ainda sem as chaves do placar → usa o Firebase (transição)
     private var placarAtivoVps = false
     private var placarJogosVps = ""
     private val intercalarHandler = Handler(Looper.getMainLooper())
-    private var vezDoPlacar = false
+    private var vezDoPlacar = true   // sequência começa pelo jogo A
     private var intercalacaoAgendada = false
     private var montandoGamesJson: String? = null
     private var pulsoAoVivo: android.animation.ObjectAnimator? = null
@@ -139,8 +135,7 @@ class HomeActivity : AppCompatActivity() {
     private data class GameDisplayReady(
         val info: GameInfo,
         val crestHome: Bitmap?,
-        val crestAway: Bitmap?,
-        val bitmapFundo: Bitmap? = null
+        val crestAway: Bitmap?
     )
 
     private val gameRotationHandler = Handler(Looper.getMainLooper())
@@ -150,7 +145,6 @@ class HomeActivity : AppCompatActivity() {
     private val GAME_ROTATION_INTERVALO_MS = 6000L
 
     private val escudoBitmapCache = mutableMapOf<String, Bitmap?>()
-    private val confrontoBitmapCache = mutableMapOf<String, Bitmap?>()
     private var ultimoGamesJsonAplicado: String? = null
     private var ultimoFeaturedTitleAplicado: String? = null
     private var featuredBannerEncontrado = false
@@ -225,9 +219,6 @@ class HomeActivity : AppCompatActivity() {
 
         private const val JANELA_NOVIDADE_MS = 7L * 24 * 60 * 60 * 1000
 
-        @Volatile private var ultimoFetchRemoteConfigMs = 0L
-        private const val INTERVALO_MINIMO_FETCH_MS = 30_000L
-
         private const val TMDB_TIMEOUT_MS = 8000
 
         // ✅ Destaque da semana vem da VPS (aba "Destaque da semana" do painel admin, a MESMA das TVs LG/Samsung).
@@ -241,6 +232,8 @@ class HomeActivity : AppCompatActivity() {
         private const val PREF_DESTAQUE_RESOLVIDO = "destaque_vps_resolvido"
         // ✅ NOVO: no modo "intercalar", troca entre destaque e placar a cada 10 s.
         private const val INTERVALO_INTERCALAR_MS = 10_000L
+        // Duração do cross-fade entre destaque e placar (suave, sem pulo).
+        private const val TROCA_SUAVE_MS = 700L
     }
 
     private class UntintableDrawable(private val base: Drawable) : Drawable() {
@@ -2186,145 +2179,6 @@ class HomeActivity : AppCompatActivity() {
         return sb
     }
 
-    private fun setupFirebaseRemoteConfig() {
-        // ✅ Destaque da semana: vem da VPS e não depende do Firebase (nem espera ele responder).
-        atualizarDestaqueDaVps()
-
-        val remoteConfig = Firebase.remoteConfig
-        remoteConfig.setDefaultsAsync(mapOf(
-            // ✅ NOVO: banner de tema sazonal (imagem hospedada na VPS) exibido
-            // na Home, independente do ícone. Ver aplicarTemaBanner() abaixo.
-            "show_tema_banner"      to false,
-            "tema_banner_image_url" to "",
-            // ✅ NOVO: tema visual sazonal (cantos decorativos) aplicado em
-            // Home, Filmes/Séries, Canais, Detalhes, Novidades e Busca.
-            // Ver TemaVisualManager.kt. Valores: "" | "halloween" |
-            // "criancas" | "natal" | "ano_novo" | "carnaval"
-            "tema_app_ativo"        to "",
-            "show_game_banner"      to false,
-            "game_banner_title"     to "",
-            "game_banner_date"      to "",
-            "game_banner_time"      to "",
-            "game_banner_channel"   to "",
-            "game_banner_image_url" to "",
-            "game_banner_is_live"   to false,
-            "game_banner_competition" to "",
-            "game_banner_mode"      to "copa",
-            "game_banner_team_home"   to "",
-            "game_banner_team_away"   to "",
-            "games_today_json"       to ""
-        ))
-        remoteConfig.setConfigSettingsAsync(remoteConfigSettings {
-            minimumFetchIntervalInSeconds = 30
-        })
-
-        val agora = System.currentTimeMillis()
-        val jaBuscouRecente = (agora - ultimoFetchRemoteConfigMs) < INTERVALO_MINIMO_FETCH_MS
-
-        if (jaBuscouRecente) {
-            val restanteS = (INTERVALO_MINIMO_FETCH_MS - (agora - ultimoFetchRemoteConfigMs)) / 1000
-            android.util.Log.d(
-                "VLTV_RemoteConfig",
-                "Pulando fetch (guard interno) — buscou há menos de ${INTERVALO_MINIMO_FETCH_MS / 1000}s, " +
-                "faltam ~${restanteS}s. Reaplicando última config já ativada."
-            )
-            aplicarGameBanner(remoteConfig)
-            aplicarTemaBanner(remoteConfig)
-            TemaVisualManager.aplicarEm(this, binding.overlayTemaSazonal.root)
-            return
-        }
-
-        ultimoFetchRemoteConfigMs = agora
-        remoteConfig.fetchAndActivate().addOnCompleteListener(this) { task ->
-            if (task.isSuccessful) {
-                android.util.Log.d(
-                    "VLTV_RemoteConfig",
-                    "fetchAndActivate OK — games_today_json='${remoteConfig.getString("games_today_json")}' " +
-                    "show_game_banner=${remoteConfig.getBoolean("show_game_banner")}"
-                )
-            } else {
-                val erro = task.exception
-                if (erro is com.google.firebase.remoteconfig.FirebaseRemoteConfigFetchThrottledException) {
-                    val liberaEmS = (erro.throttleEndTimeMillis - System.currentTimeMillis()) / 1000
-                    android.util.Log.w(
-                        "VLTV_RemoteConfig",
-                        "⚠️ FETCH THROTTLADO PELO FIREBASE — libera em ~${liberaEmS}s. " +
-                        "A tela vai continuar mostrando a ÚLTIMA config que foi ativada com sucesso " +
-                        "até esse tempo passar. Evite reabrir o app repetidamente enquanto testa."
-                    )
-                    // ✅ Aviso visível na tela (sem depender de Logcat): mostra
-                    // por quanto tempo o Firebase vai bloquear novas buscas de
-                    // Remote Config. Enquanto durar, mudanças feitas no console
-                    // (ex: nova URL de imagem do banner) não vão aparecer.
-                    if (!isFinishing && !isDestroyed) {
-                        val minutos = liberaEmS / 60
-                        val msg = if (minutos >= 1)
-                            "Firebase bloqueou novas atualizações por ~${minutos}min (muitos testes seguidos). A config antiga continua na tela até liberar."
-                        else
-                            "Firebase bloqueou novas atualizações por ~${liberaEmS}s (muitos testes seguidos)."
-                        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
-                    }
-                } else {
-                    android.util.Log.w(
-                        "VLTV_RemoteConfig",
-                        "fetchAndActivate FALHOU: ${erro?.javaClass?.simpleName} - ${erro?.message}"
-                    )
-                }
-            }
-            aplicarGameBanner(remoteConfig)
-            aplicarTemaBanner(remoteConfig)
-            TemaVisualManager.aplicarEm(this, binding.overlayTemaSazonal.root)
-        }
-    }
-
-    /**
-     * ✅ NOVO: Banner de tema sazonal (Halloween, Dia das Crianças, Natal,
-     * Ano Novo etc.) exibido na Home. A imagem fica hospedada na VPS
-     * (não vai dentro do APK) e a URL é controlada pelo Firebase Remote Config:
-     *
-     *   show_tema_banner      (Boolean) → true/false liga ou desliga o banner
-     *   tema_banner_image_url (String)  → ex: https://cdn.vltvplay.tech/temas/halloween.jpg
-     *
-     * Para trocar de tema: só suba a imagem nova pra VPS (pode até manter o
-     * mesmo nome de arquivo, o Glide já busca a versão mais recente por causa
-     * do diskCacheStrategy) e ajuste a URL/flag no console do Firebase.
-     * Não precisa gerar APK novo nem passar pelo GitHub Actions.
-     */
-    private fun aplicarTemaBanner(remoteConfig: com.google.firebase.remoteconfig.FirebaseRemoteConfig) {
-        val show     = remoteConfig.getBoolean("show_tema_banner")
-        val imageUrl = remoteConfig.getString("tema_banner_image_url")
-        val card = binding.cardTemaSazonal ?: return
-
-        if (!show || imageUrl.isBlank()) {
-            card.visibility = View.GONE
-            return
-        }
-
-        try {
-            Glide.with(this)
-                .load(imageUrl)
-                .centerCrop()
-                .format(DecodeFormat.PREFER_RGB_565)
-                .diskCacheStrategy(DiskCacheStrategy.ALL)
-                .override(1080, 220)
-                .into(binding.imgTemaSazonal)
-            card.visibility = View.VISIBLE
-        } catch (e: Exception) {
-            e.printStackTrace()
-            card.visibility = View.GONE
-        }
-    }
-
-    // Placar pelo Firebase: SÓ enquanto a VPS ainda não tiver as chaves do placar (transição).
-    // Assim que o painel ADM salvar o placar uma vez, o Firebase deixa de ser lido pra isso.
-    private fun aplicarGameBanner(remoteConfig: com.google.firebase.remoteconfig.FirebaseRemoteConfig) {
-        if (placarVemDaVps) return
-        aplicarGameBannerRotacao(
-            remoteConfig.getBoolean("show_game_banner"),
-            remoteConfig.getString("games_today_json")
-        )
-    }
-
     // ───────────────────────────────────────────────────────────────────
     // ✅ NOVO: Banners da Home pelo painel ADM (mesma rota /lg/config do destaque).
     // ───────────────────────────────────────────────────────────────────
@@ -2332,13 +2186,7 @@ class HomeActivity : AppCompatActivity() {
         val modo = j.optString("banner_modo", "ambos").trim().lowercase()
         bannerModo = if (modo in listOf("ambos", "destaque", "placar", "intercalar")) modo else "ambos"
 
-        if (!j.has("placar_ativo")) {
-            // VPS ainda sem placar: fica com o Firebase por enquanto.
-            placarVemDaVps = false
-            aplicarModoBanners()
-            return
-        }
-        placarVemDaVps = true
+        // Placar vem SÓ da VPS. Sem a chave "placar_ativo" = placar desligado.
         val ativoTxt = j.optString("placar_ativo", "").trim().lowercase()
         placarAtivoVps = ativoTxt == "true" || ativoTxt == "1"
         // placar_jogos pode vir como lista JSON de verdade ou como texto com a lista dentro.
@@ -2352,57 +2200,122 @@ class HomeActivity : AppCompatActivity() {
         aplicarModoBanners()
     }
 
+    // Celular: destaque e placar dividem o MESMO espaço (bannerSlot, altura fixa) — por isso "ambos"
+    // também reveza (igual à LG/Samsung). Sem o slot (layout de TV) o comportamento antigo continua.
+    // Destaque e placar realmente se revezando (os dois prontos).
+    private fun sequenciaIntercalada(): Boolean =
+        alternaBanners() && destaqueAplicado != null && featuredBannerEncontrado &&
+            gameRotationList.isNotEmpty() && placarAtivoVps && bannerModo != "destaque"
+
+    private fun alternaBanners(): Boolean =
+        bannerModo == "intercalar" || (binding.bannerSlot != null && bannerModo == "ambos")
+
     // Decide quem aparece: destaque, placar, os dois, ou um de cada vez (intercalar).
     private fun aplicarModoBanners() {
         if (isFinishing || isDestroyed) return
         val cardDest = binding.cardFeaturedBanner
         val cardJogo = binding.cardGameBanner
+        val slot = binding.bannerSlot
         val destaquePronto = destaqueAplicado != null && featuredBannerEncontrado
         val placarPronto = gameRotationList.isNotEmpty() && cardJogo != null &&
-            (!placarVemDaVps || (placarAtivoVps && bannerModo != "destaque"))
-        cardDest?.alpha = 1f
-        cardJogo?.alpha = 1f
+            placarAtivoVps && bannerModo != "destaque"
 
-        if (bannerModo == "intercalar" && destaquePronto && placarPronto) {
-            cardDest?.visibility = if (vezDoPlacar) View.GONE else View.VISIBLE
-            cardJogo?.visibility = if (vezDoPlacar) View.VISIBLE else View.GONE
+        // Uma troca suave em andamento termina sozinha e chama esta função de novo.
+        if (trocaSuaveEmAndamento) return
+
+        if (alternaBanners() && destaquePronto && placarPronto) {
+            // Garante só o card da vez visível (sem animar) — a animação é feita em agendarIntercalacao().
+            val queroPlacar = vezDoPlacar
+            cardDest?.let { it.alpha = 1f; it.visibility = if (queroPlacar) View.GONE else View.VISIBLE }
+            cardJogo?.let { it.alpha = 1f; it.visibility = if (queroPlacar) View.VISIBLE else View.GONE }
+            slot?.visibility = View.VISIBLE
+            gameRotationHandler.removeCallbacksAndMessages(null)
             if (!intercalacaoAgendada) agendarIntercalacao()
             return
         }
 
         intercalarHandler.removeCallbacksAndMessages(null)
         intercalacaoAgendada = false
-        cardDest?.visibility = if (destaquePronto) View.VISIBLE else View.GONE
+        cardDest?.alpha = 1f
+        cardJogo?.alpha = 1f
+        if (gameRotationList.size >= 2 && !gameRotationHandler.hasMessages(0)) iniciarRotacaoJogos()
+        // Aqui só um dos dois está pronto (ou o modo mostra um só): cada card aparece se estiver pronto.
+        cardDest?.visibility = if (destaquePronto && bannerModo != "placar") View.VISIBLE else View.GONE
         cardJogo?.visibility = if (placarPronto) View.VISIBLE else View.GONE
+        slot?.visibility = if (cardDest?.visibility == View.VISIBLE || cardJogo?.visibility == View.VISIBLE)
+            View.VISIBLE else View.GONE
     }
+
+    private var trocaSuaveEmAndamento = false
 
     private fun agendarIntercalacao() {
         intercalarHandler.removeCallbacksAndMessages(null)
         intercalacaoAgendada = true
         intercalarHandler.postDelayed(object : Runnable {
             override fun run() {
-                if (isFinishing || isDestroyed || bannerModo != "intercalar") {
+                if (isFinishing || isDestroyed || !alternaBanners()) {
                     intercalacaoAgendada = false
                     return
                 }
-                vezDoPlacar = !vezDoPlacar
-                val sai = if (vezDoPlacar) binding.cardFeaturedBanner else binding.cardGameBanner
-                val entra = if (vezDoPlacar) binding.cardGameBanner else binding.cardFeaturedBanner
+                val proximoEPlacar = !vezDoPlacar
+                val sai = if (proximoEPlacar) binding.cardFeaturedBanner else binding.cardGameBanner
+                val entra = if (proximoEPlacar) binding.cardGameBanner else binding.cardFeaturedBanner
                 // Não troca se o usuário está com o foco (controle da TV) no card que ia sumir.
-                if (sai?.hasFocus() == true) {
-                    vezDoPlacar = !vezDoPlacar
-                } else if (sai != null && entra != null) {
-                    sai.animate().alpha(0f).setDuration(250).withEndAction {
-                        sai.visibility = View.GONE
-                        sai.alpha = 1f
-                        entra.alpha = 0f
-                        entra.visibility = View.VISIBLE
-                        entra.animate().alpha(1f).setDuration(300).start()
-                    }.start()
+                if (sai?.hasFocus() != true && sai != null && entra != null) {
+                    vezDoPlacar = proximoEPlacar
+                    // Sequência: jogo A → destaque → jogo B → destaque → jogo C → ...
+                    // O jogo seguinte é preparado enquanto o card do placar ainda está invisível.
+                    if (proximoEPlacar && gameRotationList.size >= 2) {
+                        gameRotationIndex = (gameRotationIndex + 1) % gameRotationList.size
+                        mostrarJogoRotacao(gameRotationIndex)
+                    }
+                    trocarBannersSuave(sai, entra)
                 }
                 intercalarHandler.postDelayed(this, INTERVALO_INTERCALAR_MS)
             }
         }, INTERVALO_INTERCALAR_MS)
+    }
+
+    /**
+     * Troca suave entre os dois cards.
+     *  • Com o bannerSlot (celular): os dois têm a MESMA altura e ficam sobrepostos — um dá fade-out
+     *    enquanto o outro dá fade-in ao mesmo tempo (cross-fade). Nada se mexe, a tela não pula.
+     *  • Sem o slot (TV): fade-out e depois fade-in, como antes, só que mais lento e com interpolador suave.
+     */
+    private fun trocarBannersSuave(sai: View, entra: View) {
+        trocaSuaveEmAndamento = true
+        val interpolador = android.view.animation.AccelerateDecelerateInterpolator()
+        val duracao = TROCA_SUAVE_MS
+
+        fun terminar() {
+            sai.visibility = View.GONE
+            sai.alpha = 1f
+            entra.alpha = 1f
+            trocaSuaveEmAndamento = false
+            // Se algo mudou no meio da troca (painel desligou um dos banners), reconcilia.
+            if (!isFinishing && !isDestroyed) aplicarModoBanners()
+        }
+
+        if (binding.bannerSlot != null) {
+            entra.alpha = 0f
+            entra.visibility = View.VISIBLE
+            entra.animate().cancel()
+            sai.animate().cancel()
+            entra.animate().alpha(1f).setDuration(duracao).setInterpolator(interpolador).start()
+            sai.animate().alpha(0f).setDuration(duracao).setInterpolator(interpolador)
+                .withEndAction { terminar() }.start()
+        } else {
+            sai.animate().cancel()
+            entra.animate().cancel()
+            sai.animate().alpha(0f).setDuration(duracao / 2).setInterpolator(interpolador).withEndAction {
+                sai.visibility = View.GONE
+                sai.alpha = 1f
+                entra.alpha = 0f
+                entra.visibility = View.VISIBLE
+                entra.animate().alpha(1f).setDuration(duracao / 2).setInterpolator(interpolador)
+                    .withEndAction { terminar() }.start()
+            }.start()
+        }
     }
 
     private fun formatarPlacar(bruto: String): String {
@@ -2467,31 +2380,15 @@ class HomeActivity : AppCompatActivity() {
                     return@launch
                 }
 
-                val tamanhoPx = 28.dp
+                // Escudo carregado em tamanho de tela cheia (card novo usa 84dp) — nítido, sem redimensionar.
+                val tamanhoPx = 96.dp
 
                 val prontos = coroutineScope {
                     jogos.map { info ->
                         async {
                             val casa = try { buscarEscudoBitmap(info.team_home, tamanhoPx) } catch (e: Exception) { null }
                             val fora = try { buscarEscudoBitmap(info.team_away, tamanhoPx) } catch (e: Exception) { null }
-                            val fundo = if (info.image_url.isBlank()) {
-                                val chaveFundo = "${info.team_home}|${info.team_away}"
-                                if (confrontoBitmapCache.containsKey(chaveFundo)) {
-                                    confrontoBitmapCache[chaveFundo]
-                                } else {
-                                    val gerado = try {
-                                        ConfrontoImageHelper.gerarImagemFundo(info.team_home, info.team_away)
-                                    } catch (e: Exception) {
-                                        e.printStackTrace()
-                                        null
-                                    }
-                                    confrontoBitmapCache[chaveFundo] = gerado
-                                    gerado
-                                }
-                            } else {
-                                null
-                            }
-                            GameDisplayReady(info, casa, fora, fundo)
+                            GameDisplayReady(info, casa, fora)
                         }
                     }.awaitAll()
                 }
@@ -2549,6 +2446,8 @@ class HomeActivity : AppCompatActivity() {
     private fun iniciarRotacaoJogos() {
         gameRotationHandler.removeCallbacksAndMessages(null)
         if (gameRotationList.size < 2) return
+        // Intercalando com o destaque, quem avança o jogo é a sequência (agendarIntercalacao).
+        if (sequenciaIntercalada()) return
         gameRotationHandler.postDelayed(object : Runnable {
             override fun run() {
                 if (isFinishing || isDestroyed) return
@@ -2566,6 +2465,9 @@ class HomeActivity : AppCompatActivity() {
         val jogo = gameRotationList[index]
         val info = jogo.info
 
+        // Card novo do celular (escudos em cima, informações embaixo). Na TV o layout antigo continua.
+        val novoDesenho = card.findViewById<View>(R.id.ivGameCrestHome) != null
+
         val tvBadge = card.findViewById<TextView>(R.id.tvGameBadge)
         val statusTexto = if (info.is_live) "Ao vivo" else "Em breve"
         tvBadge.text = if (info.competition.isNotBlank()) "⚽  ${info.competition}  •  $statusTexto" else "⚽  $statusTexto"
@@ -2573,9 +2475,14 @@ class HomeActivity : AppCompatActivity() {
         pulsoAoVivo = null
         tvBadge.alpha = 1f
         if (info.is_live) {
-            tvBadge.setBackgroundColor(android.graphics.Color.parseColor("#CC1B5E20"))
-            tvBadge.setTextColor(android.graphics.Color.parseColor("#00FF88"))
-            // ✅ NOVO: selo "Ao vivo" pulsando de leve.
+            if (novoDesenho) {
+                tvBadge.setBackgroundResource(R.drawable.bg_game_badge_live)
+                tvBadge.setTextColor(android.graphics.Color.WHITE)
+            } else {
+                tvBadge.setBackgroundColor(android.graphics.Color.parseColor("#CC1B5E20"))
+                tvBadge.setTextColor(android.graphics.Color.parseColor("#00FF88"))
+            }
+            // Selo "Ao vivo" pulsando de leve.
             pulsoAoVivo = android.animation.ObjectAnimator.ofFloat(tvBadge, "alpha", 1f, 0.45f).apply {
                 duration = 900
                 repeatMode = android.animation.ValueAnimator.REVERSE
@@ -2583,19 +2490,45 @@ class HomeActivity : AppCompatActivity() {
                 start()
             }
         } else {
-            tvBadge.setBackgroundColor(android.graphics.Color.parseColor("#402C2C2A"))
-            tvBadge.setTextColor(android.graphics.Color.parseColor("#F5F3EF"))
+            if (novoDesenho) {
+                tvBadge.setBackgroundResource(R.drawable.bg_featured_tag_v2)
+                tvBadge.setTextColor(android.graphics.Color.parseColor("#F5F3EF"))
+            } else {
+                tvBadge.setBackgroundColor(android.graphics.Color.parseColor("#402C2C2A"))
+                tvBadge.setTextColor(android.graphics.Color.parseColor("#F5F3EF"))
+            }
         }
 
-        val tvGameTitle = card.findViewById<TextView>(R.id.tvGameTitle)
-        val tamanhoPx = 28.dp
         val placarFmt = formatarPlacar(info.score)
-        tvGameTitle.text = if (jogo.crestHome != null || jogo.crestAway != null)
-            montarTituloComEscudos(info.team_home, info.team_away, jogo.crestHome, jogo.crestAway, tamanhoPx, info.score)
-        else if (placarFmt.isNotEmpty())
-            "${info.team_home}  $placarFmt  ${info.team_away}"
-        else
-            "${info.team_home}  ×  ${info.team_away}"
+
+        if (novoDesenho) {
+            card.findViewById<TextView>(R.id.tvGameTeamHome).text = info.team_home
+            card.findViewById<TextView>(R.id.tvGameTeamAway).text = info.team_away
+            // Centro: placar (se digitado no painel), "×" (ao vivo sem placar) ou o horário do jogo.
+            card.findViewById<TextView>(R.id.tvGameCenter).text = when {
+                placarFmt.isNotEmpty() -> placarFmt
+                info.is_live -> "×"
+                info.time.isNotBlank() -> info.time
+                else -> "×"
+            }
+            preencherEscudo(
+                card.findViewById(R.id.ivGameCrestHome), card.findViewById(R.id.tvGameSiglaHome),
+                jogo.crestHome, info.team_home
+            )
+            preencherEscudo(
+                card.findViewById(R.id.ivGameCrestAway), card.findViewById(R.id.tvGameSiglaAway),
+                jogo.crestAway, info.team_away
+            )
+        } else {
+            val tvGameTitle = card.findViewById<TextView>(R.id.tvGameTitle)
+            val tamanhoPx = 28.dp
+            tvGameTitle.text = if (jogo.crestHome != null || jogo.crestAway != null)
+                montarTituloComEscudos(info.team_home, info.team_away, jogo.crestHome, jogo.crestAway, tamanhoPx, info.score)
+            else if (placarFmt.isNotEmpty())
+                "${info.team_home}  $placarFmt  ${info.team_away}"
+            else
+                "${info.team_home}  ×  ${info.team_away}"
+        }
 
         val datetime = buildString {
             if (info.date.isNotBlank()) append(info.date)
@@ -2613,22 +2546,46 @@ class HomeActivity : AppCompatActivity() {
             tvChannel.visibility = View.GONE
         }
 
+        // Imagem de fundo: SÓ se o painel mandou uma (image_url). Sem ela o topo fica limpo (sem
+        // imagem gerada, sem transparência) — igual ao placar da TV.
         val imgFundo = card.findViewById<ImageView>(R.id.imgGameBanner)
+        val scrim = card.findViewById<View>(R.id.viewGameScrim)
         imgFundo.scaleType = ImageView.ScaleType.CENTER_CROP
         if (info.image_url.isNotBlank()) {
             try {
+                if (novoDesenho) { imgFundo.visibility = View.VISIBLE; scrim?.visibility = View.VISIBLE }
                 Glide.with(this).load(info.image_url).centerCrop()
                     .diskCacheStrategy(DiskCacheStrategy.ALL)
                     .dontAnimate()
                     .into(imgFundo)
             } catch (e: Exception) { e.printStackTrace() }
-        } else if (jogo.bitmapFundo != null) {
-            Glide.with(this).clear(imgFundo)
-            imgFundo.setImageBitmap(jogo.bitmapFundo)
         } else {
             Glide.with(this).clear(imgFundo)
             imgFundo.setImageDrawable(null)
+            if (novoDesenho) { imgFundo.visibility = View.GONE; scrim?.visibility = View.GONE }
         }
+    }
+
+    // Escudo no card novo. Sem escudo encontrado: círculo colorido com a sigla do time (como na LG).
+    private fun preencherEscudo(iv: ImageView, sigla: TextView, bmp: Bitmap?, nome: String) {
+        if (bmp != null) {
+            iv.setImageBitmap(bmp)
+            iv.visibility = View.VISIBLE
+            sigla.visibility = View.GONE
+            return
+        }
+        iv.setImageDrawable(null)
+        iv.visibility = View.INVISIBLE
+        val partes = nome.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        sigla.text = (if (partes.size > 1) "${partes.first().first()}${partes.last().first()}"
+                      else nome.trim().take(3)).uppercase()
+        val hue = ((nome.trim().lowercase().hashCode().toLong() and 0xFFFFFFFFL) % 360L).toFloat()
+        sigla.background = android.graphics.drawable.GradientDrawable().apply {
+            shape = android.graphics.drawable.GradientDrawable.OVAL
+            setColor(android.graphics.Color.HSVToColor(floatArrayOf(hue, 0.55f, 0.55f)))
+            setStroke(2.dp, android.graphics.Color.parseColor("#D9FFFFFF"))
+        }
+        sigla.visibility = View.VISIBLE
     }
 
     // ───────────────────────────────────────────────────────────────────
@@ -3048,13 +3005,6 @@ class HomeActivity : AppCompatActivity() {
         atualizarConfigSelos()
         iniciarVigiaDestaque()
         try {
-            lifecycleScope.launch(Dispatchers.Main) {
-                delay(400)
-                if (!isFinishing && !isDestroyed) {
-                    setupFirebaseRemoteConfig()
-                }
-            }
-
             val prefs = getSharedPreferences("vltv_prefs", Context.MODE_PRIVATE)
             currentProfile = prefs.getString("last_profile_name", currentProfile) ?: "Padrao"
             currentProfileIcon = prefs.getString("last_profile_icon", currentProfileIcon)
@@ -3094,6 +3044,10 @@ class HomeActivity : AppCompatActivity() {
         gameRotationHandler.removeCallbacksAndMessages(null)
         intercalarHandler.removeCallbacksAndMessages(null)
         intercalacaoAgendada = false
+        // Se a tela foi pausada no meio de um cross-fade, não deixa a troca "presa" nem os cards meio transparentes.
+        binding.cardFeaturedBanner?.animate()?.cancel()
+        binding.cardGameBanner?.animate()?.cancel()
+        trocaSuaveEmAndamento = false
         pulsoAoVivo?.cancel()
     }
 
