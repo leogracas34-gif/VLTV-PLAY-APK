@@ -167,6 +167,9 @@ object EscudoHelper {
     // Cache em memória: nome buscado → URL do escudo (ou null se não encontrado)
     private val cache = ConcurrentHashMap<String, String?>()
 
+    // Cache em memória: nome normalizado → artigo achado pela busca da Wikipédia (null = não é clube / não achou)
+    private val artigoBuscadoCache = java.util.Collections.synchronizedMap(HashMap<String, String?>())
+
     // Cache em memória: URL do escudo → Bitmap já baixado e decodificado
     private val bitmapCache = ConcurrentHashMap<String, Bitmap?>()
 
@@ -182,7 +185,13 @@ object EscudoHelper {
      */
     suspend fun buscarEscudoUrl(nomeTime: String): String? {
         val chave = normalizar(nomeTime)
-        val artigo = resolverArtigo(chave) ?: return null
+        if (chave.isBlank()) return null
+        // ✅ NOVO: time fora do mapa → procura o artigo do clube na Wikipédia (mesma lógica do app da TV).
+        val artigo = resolverArtigo(chave)
+            ?: artigoBuscadoCache[chave]
+            ?: (if (artigoBuscadoCache.containsKey(chave)) null
+                else withContext(Dispatchers.IO) { buscarArtigoPorNome(nomeTime) }.also { artigoBuscadoCache[chave] = it })
+            ?: return null
 
         cache[artigo]?.let { return it }
         // Também cobre o caso em que já buscamos esse artigo e confirmamos null
@@ -260,6 +269,37 @@ object EscudoHelper {
                 val json = JSONObject(body)
                 val thumbnail = json.optJSONObject("thumbnail") ?: return null
                 thumbnail.optString("source").takeIf { it.isNotBlank() }
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /**
+     * ✅ NOVO: time que não está no mapa acima (ex.: clube europeu, árabe, da Série C...).
+     * Procura na Wikipédia em português e só aceita artigo de clube de futebol
+     * (descrição ou título com "futebol", "clube", "club"...). Devolve o título do artigo.
+     */
+    private fun buscarArtigoPorNome(nomeTime: String): String? {
+        return try {
+            val q = java.net.URLEncoder.encode("$nomeTime futebol clube", "UTF-8")
+            val request = Request.Builder()
+                .url("https://pt.wikipedia.org/w/rest.php/v1/search/page?limit=5&q=$q")
+                .header("User-Agent", "VLTVPlay/1.0")
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return null
+                val paginas = JSONObject(response.body?.string() ?: return null).optJSONArray("pages") ?: return null
+                val regexDesc = Regex("futebol|clube|club|football|soccer")
+                val regexTitulo = Regex("clube|club|futebol|football|f\\.c\\.|sporting|esporte")
+                for (i in 0 until paginas.length()) {
+                    val p = paginas.getJSONObject(i)
+                    val desc = normalizar(p.optString("description", ""))
+                    val titulo = p.optString("title", "")
+                    val ehClube = regexDesc.containsMatchIn(desc) || regexTitulo.containsMatchIn(normalizar(titulo))
+                    if (ehClube && p.optJSONObject("thumbnail") != null && titulo.isNotBlank()) return titulo
+                }
+                null
             }
         } catch (e: Exception) {
             null
