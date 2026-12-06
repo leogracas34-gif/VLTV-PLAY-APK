@@ -233,7 +233,7 @@ class HomeActivity : AppCompatActivity() {
         // ✅ NOVO: no modo "intercalar", troca entre destaque e placar a cada 10 s.
         private const val INTERVALO_INTERCALAR_MS = 10_000L
         // Duração do cross-fade entre destaque e placar (suave, sem pulo).
-        private const val TROCA_SUAVE_MS = 700L
+        private const val TROCA_SUAVE_MS = 900L
     }
 
     private class UntintableDrawable(private val base: Drawable) : Drawable() {
@@ -1860,10 +1860,49 @@ class HomeActivity : AppCompatActivity() {
             // com fade. Como o próximo banner já vem pré-carregado, isso quase sempre é instantâneo.
             val versao = (imgBanner.getTag(R.id.imgBanner) as? Int ?: 0) + 1
             imgBanner.setTag(R.id.imgBanner, versao)
+            // Cross-fade de verdade: antes de trocar, tira uma "foto" da imagem atual e a coloca POR CIMA do
+            // banner (abaixo do degradê). A imagem nova carrega por baixo, já opaca, e a foto antiga some devagar.
+            // Nunca existe um instante com o banner "vazio"/escuro no meio da troca. A foto é um Bitmap próprio
+            // (não do pool do Glide), então não há risco de "recycled bitmap".
+            var sobreposicao: ImageView? = null
+            val paiBanner = imgBanner.parent as? FrameLayout
+            if (paiBanner != null) {
+                for (i in paiBanner.childCount - 1 downTo 0) {
+                    val sobra = paiBanner.getChildAt(i)
+                    if (sobra.tag == "vltv_banner_snap") { sobra.animate().cancel(); paiBanner.removeViewAt(i) }
+                }
+                if (imgBanner.drawable != null && imgBanner.alpha > 0f && imgBanner.width > 0 && imgBanner.height > 0) {
+                    try {
+                        val foto = Bitmap.createBitmap(imgBanner.width, imgBanner.height, Bitmap.Config.RGB_565)
+                        imgBanner.draw(Canvas(foto))
+                        val ov = ImageView(this@HomeActivity)
+                        ov.tag = "vltv_banner_snap"
+                        ov.setImageBitmap(foto)
+                        ov.scaleType = ImageView.ScaleType.FIT_XY
+                        ov.isClickable = false
+                        ov.isFocusable = false
+                        paiBanner.addView(
+                            ov, paiBanner.indexOfChild(imgBanner) + 1,
+                            FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT)
+                        )
+                        sobreposicao = ov
+                    } catch (e: Throwable) { sobreposicao = null }
+                }
+            }
             fun entrar() {
                 if (imgBanner.getTag(R.id.imgBanner) != versao) return
                 imgBanner.animate().cancel()
-                imgBanner.animate().alpha(1f).setDuration(380).start()
+                val ov = sobreposicao
+                if (ov != null) {
+                    sobreposicao = null
+                    imgBanner.alpha = 1f
+                    ov.animate().alpha(0f).setDuration(700)
+                        .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator())
+                        .withEndAction { (ov.parent as? ViewGroup)?.removeView(ov) }
+                        .start()
+                } else {
+                    imgBanner.animate().alpha(1f).setDuration(380).start()
+                }
             }
             val ouvinteFinal = object : com.bumptech.glide.request.RequestListener<android.graphics.drawable.Drawable> {
                 override fun onLoadFailed(e: com.bumptech.glide.load.engine.GlideException?, model: Any?,
@@ -1902,7 +1941,8 @@ class HomeActivity : AppCompatActivity() {
                 imgBanner.postDelayed({ entrar() }, 2500)
             }
 
-            if (imgBanner.drawable != null && imgBanner.alpha > 0f) {
+            if (sobreposicao == null && imgBanner.drawable != null && imgBanner.alpha > 0f) {
+                // Sem a foto por cima (não foi possível tirar): mantém o jeito antigo (apaga e volta).
                 imgBanner.animate().cancel()
                 imgBanner.animate().alpha(0f).setDuration(140).withEndAction { carregar() }.start()
             } else {
@@ -1910,26 +1950,42 @@ class HomeActivity : AppCompatActivity() {
             }
         } catch (e: Exception) {}
 
-        // Texto/logo entram suavemente (fade), como o texto do banner da LG.
-        tvTitle.alpha = 0f
-        imgLogo.alpha = 0f
-
-        if (!logoUrl.isNullOrEmpty()) {
-            tvTitle.visibility = View.GONE
-            imgLogo.visibility = View.VISIBLE
-            try {
-                Glide.with(this@HomeActivity)
-                    .load(logoUrl)
-                    .diskCacheStrategy(DiskCacheStrategy.ALL)
-                    .dontAnimate()
-                    .into(imgLogo)
-            } catch (e: Exception) {}
-            imgLogo.animate().alpha(1f).setDuration(350).start()
+        // Texto/logo: o antigo some rápido (fade-out) e o novo entra devagar (fade-in), como o texto do banner da LG.
+        val versaoTexto = (imgBanner.getTag(R.id.imgBanner) as? Int) ?: 0
+        fun mostrarTexto() {
+            if (((imgBanner.getTag(R.id.imgBanner) as? Int) ?: 0) != versaoTexto) return
+            tvTitle.animate().cancel()
+            imgLogo.animate().cancel()
+            tvTitle.alpha = 0f
+            imgLogo.alpha = 0f
+            if (!logoUrl.isNullOrEmpty()) {
+                tvTitle.visibility = View.GONE
+                imgLogo.visibility = View.VISIBLE
+                try {
+                    Glide.with(this@HomeActivity)
+                        .load(logoUrl)
+                        .diskCacheStrategy(DiskCacheStrategy.ALL)
+                        .dontAnimate()
+                        .into(imgLogo)
+                } catch (e: Exception) {}
+                imgLogo.animate().alpha(1f).setStartDelay(120).setDuration(550).start()
+            } else {
+                imgLogo.visibility = View.GONE
+                tvTitle.visibility = View.VISIBLE
+                tvTitle.text = cleanTitle
+                tvTitle.animate().alpha(1f).setStartDelay(120).setDuration(550).start()
+            }
+        }
+        val textoVisivel = (tvTitle.visibility == View.VISIBLE && tvTitle.alpha > 0.05f) ||
+            (imgLogo.visibility == View.VISIBLE && imgLogo.alpha > 0.05f)
+        if (textoVisivel) {
+            tvTitle.animate().cancel()
+            imgLogo.animate().cancel()
+            tvTitle.animate().alpha(0f).setStartDelay(0).setDuration(220).start()
+            imgLogo.animate().alpha(0f).setStartDelay(0).setDuration(220).start()
+            imgBanner.postDelayed({ mostrarTexto() }, 230)
         } else {
-            imgLogo.visibility = View.GONE
-            tvTitle.visibility = View.VISIBLE
-            tvTitle.text = cleanTitle
-            tvTitle.animate().alpha(1f).setDuration(350).start()
+            mostrarTexto()
         }
     }
 
@@ -2278,8 +2334,8 @@ class HomeActivity : AppCompatActivity() {
 
     /**
      * Troca suave entre os dois cards.
-     *  • Com o bannerSlot (celular): os dois têm a MESMA altura e ficam sobrepostos — um dá fade-out
-     *    enquanto o outro dá fade-in ao mesmo tempo (cross-fade). Nada se mexe, a tela não pula.
+     *  • Com o bannerSlot (celular): os dois têm a MESMA altura e ficam sobrepostos — o que entra aparece
+     *    por cima do que sai (cross-fade sem buraco). Nada se mexe, a tela não pula.
      *  • Sem o slot (TV): fade-out e depois fade-in, como antes, só que mais lento e com interpolador suave.
      */
     private fun trocarBannersSuave(sai: View, entra: View) {
@@ -2297,12 +2353,16 @@ class HomeActivity : AppCompatActivity() {
         }
 
         if (binding.bannerSlot != null) {
-            entra.alpha = 0f
-            entra.visibility = View.VISIBLE
+            // O card que entra fica POR CIMA e aparece (0 -> 1) enquanto o que sai continua inteiro por baixo;
+            // só no fim o de baixo some. Assim não há instante "vazio" no meio (como acontecia quando os dois
+            // ficavam semitransparentes ao mesmo tempo).
             entra.animate().cancel()
             sai.animate().cancel()
-            entra.animate().alpha(1f).setDuration(duracao).setInterpolator(interpolador).start()
-            sai.animate().alpha(0f).setDuration(duracao).setInterpolator(interpolador)
+            sai.alpha = 1f
+            entra.alpha = 0f
+            entra.visibility = View.VISIBLE
+            entra.bringToFront()
+            entra.animate().alpha(1f).setDuration(duracao).setInterpolator(interpolador)
                 .withEndAction { terminar() }.start()
         } else {
             sai.animate().cancel()
