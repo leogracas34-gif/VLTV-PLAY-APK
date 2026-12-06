@@ -1,6 +1,7 @@
 package com.vltv.play
 
 import android.app.Activity
+import android.content.Context
 import android.util.Log
 import android.view.View
 import android.widget.FrameLayout
@@ -8,8 +9,6 @@ import android.widget.ImageView
 import com.bumptech.glide.Glide
 import com.bumptech.glide.load.DecodeFormat
 import com.bumptech.glide.load.engine.DiskCacheStrategy
-import com.google.firebase.Firebase
-import com.google.firebase.remoteconfig.remoteConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -34,10 +33,11 @@ import org.json.JSONObject
  * COMO FUNCIONA (100% remoto, sem gerar APK novo — diferente do ícone
  * do launcher, que precisa estar compilado):
  *
- *   1) Firebase Remote Config guarda a chave:
+ *   1) A VPS guarda a chave (rota pública /lg/config, a mesma do
+ *      destaque da semana):
  *        tema_app_ativo (String) = "" | "halloween" | "criancas" | "natal"
  *                                  | "ano_novo" | "carnaval"
- *      Vazio = nenhum tema ativo, telas ficam normais.
+ *      Vazio ou ausente = nenhum tema ativo, telas ficam normais.
  *
  *   2) A partir desse id, o app busca um JSON fixo na VPS:
  *        https://cdn.vltvplay.tech/temas/<id>/config.json
@@ -49,8 +49,8 @@ import org.json.JSONObject
  *
  *   3) PRA TROCAR DE TEMA: suba as duas imagens (PNG com fundo
  *      transparente) e o config.json numa pasta nova na VPS
- *      (ex: /temas/natal/) e mude o valor de "tema_app_ativo" no Firebase
- *      pra "natal". Publique — pronto, sem GitHub, sem recompilar.
+ *      (ex: /temas/natal/) e mude o valor de "tema_app_ativo" no
+ *      /lg/config da VPS pra "natal". Sem GitHub, sem recompilar.
  *
  *   4) PRA DESLIGAR: deixe "tema_app_ativo" vazia. Os cantos decorativos
  *      somem em todas as telas.
@@ -66,6 +66,9 @@ object TemaVisualManager {
     private const val TAG = "VLTV_TemaVisual"
     private const val KEY_TEMA = "tema_app_ativo"
     private const val BASE_URL = "https://cdn.vltvplay.tech/temas"
+    private const val CONFIG_URL = "https://api.vltvplay.tech/lg/config"
+    private const val PREFS = "vltv_prefs"
+    private const val PREF_TEMA = "tema_app_ativo_cache"
 
     data class TemaConfig(
         val cantoEsquerdoUrl: String,
@@ -87,12 +90,51 @@ object TemaVisualManager {
     fun aplicarEm(activity: Activity, overlay: FrameLayout?) {
         if (overlay == null) return
 
-        val temaId = try {
-            Firebase.remoteConfig.getString(KEY_TEMA).trim().lowercase()
-        } catch (e: Exception) {
-            "" // Remote Config pode não estar pronto ainda nesta tela — sem problema, sem tema.
-        }
+        val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+        // 1) Aplica na hora o último tema guardado (a tela não espera a rede).
+        val temaGuardado = prefs.getString(PREF_TEMA, "").orEmpty().trim().lowercase()
+        aplicarTema(activity, overlay, temaGuardado)
+
+        // 2) Pergunta à VPS qual é o tema ativo agora. Se mudou, troca.
+        //    Sem resposta: fica o último tema guardado.
+        if (buscaEmAndamento) return
+        buscaEmAndamento = true
+
+        CoroutineScope(Dispatchers.IO).launch {
+            val temaAtual = buscarTemaAtivo()
+            buscaEmAndamento = false
+            if (temaAtual == null) return@launch // VPS fora do ar: não mexe em nada
+            prefs.edit().putString(PREF_TEMA, temaAtual).apply()
+            if (temaAtual == temaGuardado) return@launch // nada mudou
+            withContext(Dispatchers.Main) {
+                if (activity.isFinishing || activity.isDestroyed) return@withContext
+                aplicarTema(activity, overlay, temaAtual)
+            }
+        }
+    }
+
+    /** Lê "tema_app_ativo" do /lg/config da VPS. Retorna null se a VPS não respondeu. */
+    private fun buscarTemaAtivo(): String? {
+        return try {
+            val request = Request.Builder()
+                .url("$CONFIG_URL?_=${System.currentTimeMillis()}")
+                .build()
+            SharedHttpClient.client.newCall(request).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                    Log.w(TAG, "/lg/config respondeu ${resp.code}")
+                    return null
+                }
+                val body = resp.body?.string() ?: return null
+                JSONObject(body).optString(KEY_TEMA, "").trim().lowercase()
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Falha ao ler tema ativo da VPS: ${e.message}")
+            null
+        }
+    }
+
+    private fun aplicarTema(activity: Activity, overlay: FrameLayout, temaId: String) {
         if (temaId.isBlank()) {
             overlay.visibility = View.GONE
             return
@@ -107,12 +149,8 @@ object TemaVisualManager {
 
         overlay.visibility = View.GONE // some enquanto busca, evita "piscar" tema velho
 
-        if (buscaEmAndamento) return
-        buscaEmAndamento = true
-
         CoroutineScope(Dispatchers.IO).launch {
             val config = buscarConfig(temaId)
-            buscaEmAndamento = false
             withContext(Dispatchers.Main) {
                 if (activity.isFinishing || activity.isDestroyed) return@withContext
                 if (config != null) {

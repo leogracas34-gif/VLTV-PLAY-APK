@@ -59,8 +59,6 @@ import kotlinx.coroutines.withContext
 import com.vltv.play.data.AppDatabase
 import com.vltv.play.data.WatchHistoryEntity
 
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.SetOptions
 
 @OptIn(UnstableApi::class)
 class PlayerActivity : AppCompatActivity(), DescansoAware {
@@ -1421,13 +1419,12 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
             .putLong("${getMovieKey(id)}_pos", positionMs)
             .putLong("${getMovieKey(id)}_dur", durationMs)
             .apply()
-        // ✅ Registro no Firebase/Room de histórico só faz sentido pra
+        // ✅ Registro de histórico (VPS/Room) só faz sentido pra
         // filmes ONLINE (streamType == "movie"). Para filme baixado
         // (vod_offline) mantemos só o SharedPreferences local acima, que é
         // o que a tela de Download lê — evita gravar "assistindo offline"
         // como se fosse consumo de streaming normal.
         if (streamType == "movie") {
-            salvarNoFirebase(id, positionMs, durationMs)
             salvarNoHistoricoLocal(id.toString())
             val nomeAtual = tvChannelName.text.toString()
             val iconeAtual = intent.getStringExtra("icon") ?: ""
@@ -1477,12 +1474,11 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
             .putLong("${getSeriesKey(id)}_pos", positionMs)
             .putLong("${getSeriesKey(id)}_dur", durationMs)
             .apply()
-        // ✅ Mesmo critério do filme: histórico/Firebase só pra streaming
+        // ✅ Mesmo critério do filme: histórico só pra streaming
         // ONLINE (streamType == "series"). Episódio offline (series_offline)
         // grava só a chave local acima, que é o que a barra "Assistido" em
         // SeriesEpisodesActivity lê.
         if (streamType == "series") {
-            salvarNoFirebase(id, positionMs, durationMs)
             salvarNoHistoricoLocal(id.toString())
             val nomeAtual = tvChannelName.text.toString()
             val iconeAtual = intent.getStringExtra("icon") ?: ""
@@ -1525,29 +1521,6 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
             putString("${currentProfile}_history_icon_$id", intent.getStringExtra("icon") ?: "")
             apply()
         }
-    }
-
-    private fun salvarNoFirebase(id: Int, positionMs: Long, durationMs: Long) {
-        val prefs     = getSharedPreferences("vltv_prefs", Context.MODE_PRIVATE)
-        val userEmail = prefs.getString("username", "") ?: ""
-        if (userEmail.isBlank()) return
-        val db   = FirebaseFirestore.getInstance()
-        val data = hashMapOf(
-            "id"         to id.toString(),
-            "name"       to tvChannelName.text.toString(),
-            "streamIcon" to (intent.getStringExtra("icon") ?: ""),
-            "positionMs" to positionMs,
-            "durationMs" to durationMs,
-            "timestamp"  to com.google.firebase.Timestamp.now()
-        )
-        db.collection("users")
-            .document(userEmail)
-            .collection("profiles")
-            .document(currentProfile)
-            .collection("history")
-            .document(id.toString())
-            .set(data, SetOptions.merge())
-            .addOnFailureListener { e -> Log.e("FIREBASE_PLAYER", "Erro: ${e.message}") }
     }
 
     private fun decodeBase64(text: String?): String {
