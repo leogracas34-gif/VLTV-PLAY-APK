@@ -81,12 +81,6 @@
 -keep @androidx.room.Database class * { *; }
 -keepclassmembers @androidx.room.Entity class * { *; }
 
-# ── Firebase ──────────────────────────────────────────────────
--keep class com.google.firebase.** { *; }
--keep class com.google.android.gms.** { *; }
--dontwarn com.google.firebase.**
--dontwarn com.google.android.gms.**
-
 # ── Glide ─────────────────────────────────────────────────────
 -keep public class * implements com.bumptech.glide.module.GlideModule
 -keep class * extends com.bumptech.glide.AppGlideModule { *; }

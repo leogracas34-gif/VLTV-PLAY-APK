@@ -1,15 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
-    id("com.google.gms.google-services")
     id("com.google.devtools.ksp")
-    // ✅ NOVO: plugin do Crashlytics — é ele que injeta a task que sobe
-    // automaticamente o mapping.txt (arquivo de desofuscação do R8) pro
-    // Firebase toda vez que um build de release é gerado. Sem essa
-    // subida, o Crashlytics mostraria o crash igual à tela "Ops, o app
-    // travou" (com nomes/linhas trocados) — com ela, mostra a linha exata
-    // do .kt original.
-    id("com.google.firebase.crashlytics")
 }
 
 android {
@@ -66,15 +58,6 @@ android {
             shrinkResources true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig signingConfigs.release
-            // ✅ NOVO: garante explicitamente que o mapping.txt (a "chave
-            // de tradução" do R8) é gerado e enviado ao Crashlytics nesse
-            // build type. O plugin já faz isso por padrão quando
-            // minifyEnabled é true, mas deixar explícito evita qualquer
-            // dúvida futura sobre por que os crashes aparecem
-            // desofuscados no console do Firebase.
-            firebaseCrashlytics {
-                mappingFileUploadEnabled true
-            }
         }
         debug {
             minifyEnabled false
@@ -154,26 +137,6 @@ dependencies {
     implementation("androidx.room:room-runtime:$room_version")
     implementation("androidx.room:room-ktx:$room_version")
     ksp("androidx.room:room-compiler:$room_version")
-
-    // FIREBASE
-    // ⚠️ A partir do BoM 34.0.0 as bibliotecas -ktx foram descontinuadas e
-    // fundidas nos artefatos normais (Firebase.remoteConfig etc. já vêm
-    // embutidos). Por isso os artefatos abaixo NÃO têm mais o sufixo -ktx.
-    // Os imports de com.google.firebase.ktx.Firebase e
-    // com.google.firebase.remoteconfig.ktx.remoteConfig também mudam para
-    // com.google.firebase.Firebase e com.google.firebase.remoteconfig.remoteConfig
-    // — já corrigi isso em IconeSazonalHelper.kt e HomeActivity.kt.
-    implementation(platform("com.google.firebase:firebase-bom:34.15.0"))
-    implementation("com.google.firebase:firebase-analytics")
-    implementation("com.google.firebase:firebase-firestore")
-    implementation("com.google.firebase:firebase-auth")
-    // ✅ NOVO: Crashlytics — versão vem do firebase-bom acima, por isso
-    // não tem número de versão aqui (igual aos outros artefatos Firebase
-    // da lista). Reporta crashes automaticamente, com stack trace
-    // desofuscado (linha exata do .kt) e modelo/versão do aparelho —
-    // resolve o problema de "chutar" a causa de crashes específicos de
-    // um aparelho (ex: só em tablet).
-    implementation("com.google.firebase:firebase-crashlytics")
 
     // Rede e Imagens
     implementation("com.squareup.retrofit2:retrofit:3.0.0")
