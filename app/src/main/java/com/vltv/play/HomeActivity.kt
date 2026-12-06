@@ -541,11 +541,33 @@ class HomeActivity : AppCompatActivity() {
         }
     }
 
+    // Banner nunca mostra conteúdo adulto (nem no celular nem na TV), pelo nome do título.
+    private fun bannerAdultoPorNome(item: Any): Boolean = when (item) {
+        is VodEntity -> ParentalControlManager.isAdultName(item.name) || ParentalControlManager.isAdultName(item.title)
+        is SeriesEntity -> ParentalControlManager.isAdultName(item.name)
+        else -> false
+    }
+
     private fun construirFilaBannerEIniciar() {
         lifecycleScope.launch(Dispatchers.IO) {
             try {
-                val top10Vods   = database.streamDao().getTop10Vods()
-                val top10Series = database.streamDao().getTop10Series()
+                // Categorias adultas (pelo nome da categoria): filmes e séries delas também ficam fora do banner.
+                val catsAdultasFilmes = try {
+                    database.streamDao().getCategoriesByType("vod")
+                        .filter { ParentalControlManager.isAdultName(it.category_name) }.map { it.category_id }.toSet()
+                } catch (e: Exception) { emptySet<String>() }
+                val catsAdultasSeries = try {
+                    database.streamDao().getCategoriesByType("series")
+                        .filter { ParentalControlManager.isAdultName(it.category_name) }.map { it.category_id }.toSet()
+                } catch (e: Exception) { emptySet<String>() }
+                fun bannerAdulto(item: Any): Boolean = bannerAdultoPorNome(item) || when (item) {
+                    is VodEntity -> item.category_id in catsAdultasFilmes
+                    is SeriesEntity -> item.category_id in catsAdultasSeries
+                    else -> false
+                }
+
+                val top10Vods   = database.streamDao().getTop10Vods().filterNot { bannerAdulto(it) }
+                val top10Series = database.streamDao().getTop10Series().filterNot { bannerAdulto(it) }
 
                 val fila = mutableListOf<Any>()
                 val maxLen = maxOf(top10Vods.size, top10Series.size)
@@ -555,7 +577,7 @@ class HomeActivity : AppCompatActivity() {
                 }
 
                 val filaFinal: List<Any> = if (fila.isNotEmpty()) fila
-                else listaCompletaParaSorteio.shuffled().take(20)
+                else listaCompletaParaSorteio.filterNot { bannerAdulto(it) }.shuffled().take(20)
 
                 withContext(Dispatchers.Main) {
                     if (isFinishing || isDestroyed) return@withContext
@@ -576,9 +598,10 @@ class HomeActivity : AppCompatActivity() {
                 e.printStackTrace()
                 withContext(Dispatchers.Main) {
                     if (isFinishing || isDestroyed) return@withContext
-                    if (!bannerCarregado && listaCompletaParaSorteio.isNotEmpty()) {
+                    val primeiroSemAdulto = listaCompletaParaSorteio.firstOrNull { !bannerAdultoPorNome(it) }
+                    if (!bannerCarregado && primeiroSemAdulto != null) {
                         bannerCarregado = true
-                        mostrarItemNoBanner(listaCompletaParaSorteio.first())
+                        mostrarItemNoBanner(primeiroSemAdulto)
                     }
                 }
             }

@@ -163,6 +163,7 @@ object PainelVigia {
             return
         }
         if (novo == salvo) return
+        if (novo == "parceiro") return   // login ligado a código de parceiro: a VPS não tem "lâmina", não é migração
         trocar(a, user, novo)
     }
 
