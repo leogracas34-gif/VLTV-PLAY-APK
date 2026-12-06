@@ -355,6 +355,7 @@ class HomeActivity : AppCompatActivity() {
             if (!TvHomeChrome.layoutDeTv(this)) {
                 // A logo + nome agora fazem parte do cabeçalho (layout-port): não se adiciona mais o texto "VLTV" por cima do banner.
                 ajustarHeaderParaStatusBar()
+                configurarFadeDoHeaderNoScroll()
             }
 
             if (ContentRepository.pronto) {
@@ -414,6 +415,44 @@ class HomeActivity : AppCompatActivity() {
             params.height += statusBarHeightPx
             header.layoutParams = params
         }
+    }
+
+    // ✅ NOVO: no celular (retrato) o cabeçalho (logo VLTV PLAY à esquerda + botão de Downloads à direita) fica
+    // FLUTUANDO por cima da tela. Antes ele ficava parado em cima das capas e das abas quando a Home rolava.
+    // Agora ele some suavemente conforme a tela desce (some por completo em ~90dp de rolagem) e volta
+    // suavemente quando a tela retorna ao topo. Sem rolagem = totalmente visível. Quando está invisível ele
+    // também deixa de receber toque (o botão de Downloads não fica "fantasma" em cima das capas).
+    private fun configurarFadeDoHeaderNoScroll() {
+        if (resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_PORTRAIT) return
+        val header = binding.headerLayout ?: return
+        val rolagem = binding.nestedScrollView ?: return
+        val raiz = binding.root as? ViewGroup
+        val distanciaPx = 90.dp.toFloat()
+
+        fun aplicar(scrollY: Int) {
+            val alfa = (1f - scrollY / distanciaPx).coerceIn(0f, 1f)
+            header.alpha = alfa
+            if (header.visibility != View.GONE) {
+                header.visibility = if (alfa <= 0.02f) View.INVISIBLE else View.VISIBLE
+            }
+            // A pílula de aviso da licença (ao lado do botão de Downloads) acompanha o cabeçalho.
+            // Procura só entre os filhos diretos da raiz (barato — roda a cada pixel de rolagem).
+            if (raiz != null) {
+                for (i in 0 until raiz.childCount) {
+                    val v = raiz.getChildAt(i)
+                    if (v.tag == "faixa_aviso_licenca") {
+                        v.alpha = alfa
+                        v.isClickable = alfa > 0.02f
+                    }
+                }
+            }
+        }
+
+        rolagem.setOnScrollChangeListener(
+            androidx.core.widget.NestedScrollView.OnScrollChangeListener { _, _, scrollY, _, _ -> aplicar(scrollY) }
+        )
+        // A tela pode abrir já rolada (voltando de outra tela): acerta o estado inicial.
+        aplicar(rolagem.scrollY)
     }
 
     private fun adicionarWordmarkVLTV() {
