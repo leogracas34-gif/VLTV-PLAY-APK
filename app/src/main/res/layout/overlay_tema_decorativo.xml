@@ -6,8 +6,8 @@
 
     Como funciona: ver TemaVisualManager.kt. Resumo — as imagens de canto
     (teia de aranha, guirlanda, confete etc.) ficam hospedadas na VPS e são
-    carregadas aqui via Glide, conforme o tema ativo no Firebase Remote
-    Config. Sem tema ativo, as duas ImageViews ficam GONE e este layout
+    carregadas aqui via Glide, conforme o tema ativo na VPS
+    (/lg/config). Sem tema ativo, as duas ImageViews ficam GONE e este layout
     fica 100% invisível (não ocupa espaço nem intercepta toque).
 
     IMPORTANTE sobre toque: nenhuma view aqui é clicável/focável, então
