@@ -118,8 +118,23 @@ class HomeActivity : AppCompatActivity() {
         val time: String = "",
         val channel: String = "",
         val image_url: String = "",
-        val is_live: Boolean = false
+        val is_live: Boolean = false,
+        // ✅ NOVO: placar do jogo digitado no painel ADM (ex: "2 x 1"). Vazio = só mostra "×".
+        val score: String = ""
     )
+
+    // ✅ NOVO: banners da Home controlados pelo painel ADM da VPS (aba "Banners").
+    //   banner_modo  "ambos" | "destaque" | "placar" | "intercalar"
+    //   placar_ativo "true" | "false"     placar_jogos  lista de jogos (JSON)
+    private var bannerModo = "ambos"
+    private var placarVemDaVps = false          // false = VPS ainda sem as chaves do placar → usa o Firebase (transição)
+    private var placarAtivoVps = false
+    private var placarJogosVps = ""
+    private val intercalarHandler = Handler(Looper.getMainLooper())
+    private var vezDoPlacar = false
+    private var intercalacaoAgendada = false
+    private var montandoGamesJson: String? = null
+    private var pulsoAoVivo: android.animation.ObjectAnimator? = null
 
     private data class GameDisplayReady(
         val info: GameInfo,
@@ -224,6 +239,8 @@ class HomeActivity : AppCompatActivity() {
         private const val URL_BASE_VPS = "https://api.vltvplay.tech"
         private const val PREF_DESTAQUE_JSON = "destaque_vps_json"
         private const val PREF_DESTAQUE_RESOLVIDO = "destaque_vps_resolvido"
+        // ✅ NOVO: no modo "intercalar", troca entre destaque e placar a cada 10 s.
+        private const val INTERVALO_INTERCALAR_MS = 10_000L
     }
 
     private class UntintableDrawable(private val base: Drawable) : Drawable() {
@@ -2135,7 +2152,8 @@ class HomeActivity : AppCompatActivity() {
         timeFora: String,
         escudoCasa: Bitmap?,
         escudoFora: Bitmap?,
-        tamanhoPx: Int
+        tamanhoPx: Int,
+        placar: String = ""
     ): CharSequence {
         val sb = SpannableStringBuilder()
         if (escudoCasa != null) {
@@ -2147,7 +2165,15 @@ class HomeActivity : AppCompatActivity() {
             sb.append(" ")
         }
         sb.append(timeCasa)
-        sb.append("  ×  ")
+        // ✅ NOVO: com placar digitado no painel mostra "2 × 1" em negrito; sem placar fica só "×".
+        val meio = formatarPlacar(placar)
+        if (meio.isNotEmpty()) {
+            val ini = sb.length
+            sb.append("  $meio  ")
+            sb.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), ini, sb.length, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE)
+        } else {
+            sb.append("  ×  ")
+        }
         if (escudoFora != null) {
             val start = sb.length
             sb.append("*")
@@ -2289,9 +2315,102 @@ class HomeActivity : AppCompatActivity() {
         }
     }
 
+    // Placar pelo Firebase: SÓ enquanto a VPS ainda não tiver as chaves do placar (transição).
+    // Assim que o painel ADM salvar o placar uma vez, o Firebase deixa de ser lido pra isso.
     private fun aplicarGameBanner(remoteConfig: com.google.firebase.remoteconfig.FirebaseRemoteConfig) {
-        val gamesJson = remoteConfig.getString("games_today_json")
-        aplicarGameBannerRotacao(remoteConfig, gamesJson)
+        if (placarVemDaVps) return
+        aplicarGameBannerRotacao(
+            remoteConfig.getBoolean("show_game_banner"),
+            remoteConfig.getString("games_today_json")
+        )
+    }
+
+    // ───────────────────────────────────────────────────────────────────
+    // ✅ NOVO: Banners da Home pelo painel ADM (mesma rota /lg/config do destaque).
+    // ───────────────────────────────────────────────────────────────────
+    private fun aplicarConfigBannersVps(j: JSONObject) {
+        val modo = j.optString("banner_modo", "ambos").trim().lowercase()
+        bannerModo = if (modo in listOf("ambos", "destaque", "placar", "intercalar")) modo else "ambos"
+
+        if (!j.has("placar_ativo")) {
+            // VPS ainda sem placar: fica com o Firebase por enquanto.
+            placarVemDaVps = false
+            aplicarModoBanners()
+            return
+        }
+        placarVemDaVps = true
+        val ativoTxt = j.optString("placar_ativo", "").trim().lowercase()
+        placarAtivoVps = ativoTxt == "true" || ativoTxt == "1"
+        // placar_jogos pode vir como lista JSON de verdade ou como texto com a lista dentro.
+        placarJogosVps = when (val bruto = j.opt("placar_jogos")) {
+            is org.json.JSONArray -> bruto.toString()
+            is String -> bruto.trim()
+            else -> ""
+        }
+        val mostrarPlacar = placarAtivoVps && bannerModo != "destaque"
+        aplicarGameBannerRotacao(mostrarPlacar, placarJogosVps)
+        aplicarModoBanners()
+    }
+
+    // Decide quem aparece: destaque, placar, os dois, ou um de cada vez (intercalar).
+    private fun aplicarModoBanners() {
+        if (isFinishing || isDestroyed) return
+        val cardDest = binding.cardFeaturedBanner
+        val cardJogo = binding.cardGameBanner
+        val destaquePronto = destaqueAplicado != null && featuredBannerEncontrado
+        val placarPronto = gameRotationList.isNotEmpty() && cardJogo != null &&
+            (!placarVemDaVps || (placarAtivoVps && bannerModo != "destaque"))
+        cardDest?.alpha = 1f
+        cardJogo?.alpha = 1f
+
+        if (bannerModo == "intercalar" && destaquePronto && placarPronto) {
+            cardDest?.visibility = if (vezDoPlacar) View.GONE else View.VISIBLE
+            cardJogo?.visibility = if (vezDoPlacar) View.VISIBLE else View.GONE
+            if (!intercalacaoAgendada) agendarIntercalacao()
+            return
+        }
+
+        intercalarHandler.removeCallbacksAndMessages(null)
+        intercalacaoAgendada = false
+        cardDest?.visibility = if (destaquePronto) View.VISIBLE else View.GONE
+        cardJogo?.visibility = if (placarPronto) View.VISIBLE else View.GONE
+    }
+
+    private fun agendarIntercalacao() {
+        intercalarHandler.removeCallbacksAndMessages(null)
+        intercalacaoAgendada = true
+        intercalarHandler.postDelayed(object : Runnable {
+            override fun run() {
+                if (isFinishing || isDestroyed || bannerModo != "intercalar") {
+                    intercalacaoAgendada = false
+                    return
+                }
+                vezDoPlacar = !vezDoPlacar
+                val sai = if (vezDoPlacar) binding.cardFeaturedBanner else binding.cardGameBanner
+                val entra = if (vezDoPlacar) binding.cardGameBanner else binding.cardFeaturedBanner
+                // Não troca se o usuário está com o foco (controle da TV) no card que ia sumir.
+                if (sai?.hasFocus() == true) {
+                    vezDoPlacar = !vezDoPlacar
+                } else if (sai != null && entra != null) {
+                    sai.animate().alpha(0f).setDuration(250).withEndAction {
+                        sai.visibility = View.GONE
+                        sai.alpha = 1f
+                        entra.alpha = 0f
+                        entra.visibility = View.VISIBLE
+                        entra.animate().alpha(1f).setDuration(300).start()
+                    }.start()
+                }
+                intercalarHandler.postDelayed(this, INTERVALO_INTERCALAR_MS)
+            }
+        }, INTERVALO_INTERCALAR_MS)
+    }
+
+    private fun formatarPlacar(bruto: String): String {
+        val partes = bruto.trim().split(Regex("\\s*[xX×:\\-]\\s*"))
+        if (partes.size != 2) return ""
+        val a = partes[0].trim(); val b = partes[1].trim()
+        if (a.isEmpty() || b.isEmpty() || !a.all { it.isDigit() } || !b.all { it.isDigit() }) return ""
+        return "$a × $b"
     }
 
     private fun pararRotacaoJogos() {
@@ -2302,26 +2421,29 @@ class HomeActivity : AppCompatActivity() {
     }
 
     private fun aplicarGameBannerRotacao(
-        remoteConfig: com.google.firebase.remoteconfig.FirebaseRemoteConfig,
+        show: Boolean,
         gamesJson: String
     ) {
-        val show = remoteConfig.getBoolean("show_game_banner")
         val card = binding.cardGameBanner ?: return
 
-        if (!show) {
+        if (!show || gamesJson.isBlank()) {
             card.visibility = View.GONE
             pararRotacaoJogos()
             ultimoGamesJsonAplicado = null
+            aplicarModoBanners()
             return
         }
 
+        // Nada mudou desde a última vez (a VPS é conferida a cada ~5 s): não refaz nada, evita piscar.
         if (gamesJson == ultimoGamesJsonAplicado && gameRotationList.isNotEmpty()) {
-            card.visibility = View.VISIBLE
             if (gameRotationIndex !in gameRotationList.indices) gameRotationIndex = 0
-            mostrarJogoRotacao(gameRotationIndex)
-            iniciarRotacaoJogos()
+            if (!gameRotationHandler.hasMessages(0) && gameRotationList.size >= 2) iniciarRotacaoJogos()
+            aplicarModoBanners()
             return
         }
+        // Já está montando essa mesma lista: não começa outra montagem por cima.
+        if (gamesJson == montandoGamesJson && gameRotationFetchJob?.isActive == true) return
+        montandoGamesJson = gamesJson
 
         gameRotationFetchJob?.cancel()
         gameRotationFetchJob = lifecycleScope.launch(Dispatchers.IO) {
@@ -2335,7 +2457,12 @@ class HomeActivity : AppCompatActivity() {
 
                 if (jogos.isEmpty()) {
                     withContext(Dispatchers.Main) {
-                        if (!isFinishing && !isDestroyed) card.visibility = View.GONE
+                        if (!isFinishing && !isDestroyed) {
+                            pararRotacaoJogos()
+                            ultimoGamesJsonAplicado = null
+                            card.visibility = View.GONE
+                            aplicarModoBanners()
+                        }
                     }
                     return@launch
                 }
@@ -2372,12 +2499,12 @@ class HomeActivity : AppCompatActivity() {
                 withContext(Dispatchers.Main) {
                     if (isFinishing || isDestroyed) return@withContext
 
-                    card.visibility = View.VISIBLE
                     gameRotationList = prontos
                     gameRotationIndex = 0
                     mostrarJogoRotacao(0)
                     iniciarRotacaoJogos()
                     ultimoGamesJsonAplicado = gamesJson
+                    aplicarModoBanners()
 
                     card.setOnClickListener {
                         val intent = Intent(this@HomeActivity, LiveTvActivity::class.java)
@@ -2410,7 +2537,9 @@ class HomeActivity : AppCompatActivity() {
                     time        = obj.optString("time", ""),
                     channel     = obj.optString("channel", ""),
                     image_url   = obj.optString("image_url", ""),
-                    is_live     = obj.optBoolean("is_live", false)
+                    // aceita true/false de verdade ou "true"/"1" em texto (vindo do painel)
+                    is_live     = obj.optString("is_live", "false").trim().lowercase().let { it == "true" || it == "1" },
+                    score       = obj.optString("score", "")
                 )
             )
         }
@@ -2440,9 +2569,19 @@ class HomeActivity : AppCompatActivity() {
         val tvBadge = card.findViewById<TextView>(R.id.tvGameBadge)
         val statusTexto = if (info.is_live) "Ao vivo" else "Em breve"
         tvBadge.text = if (info.competition.isNotBlank()) "⚽  ${info.competition}  •  $statusTexto" else "⚽  $statusTexto"
+        pulsoAoVivo?.cancel()
+        pulsoAoVivo = null
+        tvBadge.alpha = 1f
         if (info.is_live) {
             tvBadge.setBackgroundColor(android.graphics.Color.parseColor("#CC1B5E20"))
             tvBadge.setTextColor(android.graphics.Color.parseColor("#00FF88"))
+            // ✅ NOVO: selo "Ao vivo" pulsando de leve.
+            pulsoAoVivo = android.animation.ObjectAnimator.ofFloat(tvBadge, "alpha", 1f, 0.45f).apply {
+                duration = 900
+                repeatMode = android.animation.ValueAnimator.REVERSE
+                repeatCount = android.animation.ValueAnimator.INFINITE
+                start()
+            }
         } else {
             tvBadge.setBackgroundColor(android.graphics.Color.parseColor("#402C2C2A"))
             tvBadge.setTextColor(android.graphics.Color.parseColor("#F5F3EF"))
@@ -2450,8 +2589,11 @@ class HomeActivity : AppCompatActivity() {
 
         val tvGameTitle = card.findViewById<TextView>(R.id.tvGameTitle)
         val tamanhoPx = 28.dp
+        val placarFmt = formatarPlacar(info.score)
         tvGameTitle.text = if (jogo.crestHome != null || jogo.crestAway != null)
-            montarTituloComEscudos(info.team_home, info.team_away, jogo.crestHome, jogo.crestAway, tamanhoPx)
+            montarTituloComEscudos(info.team_home, info.team_away, jogo.crestHome, jogo.crestAway, tamanhoPx, info.score)
+        else if (placarFmt.isNotEmpty())
+            "${info.team_home}  $placarFmt  ${info.team_away}"
         else
             "${info.team_home}  ×  ${info.team_away}"
 
@@ -2568,7 +2710,7 @@ class HomeActivity : AppCompatActivity() {
 
         // 1) Mostra na hora o último destaque guardado (a Home não espera a VPS).
         try {
-            prefs.getString(PREF_DESTAQUE_JSON, null)?.let { aplicarDestaqueVps(destaqueDoJson(JSONObject(it))) }
+            prefs.getString(PREF_DESTAQUE_JSON, null)?.let { aplicarJsonVps(JSONObject(it)) }
         } catch (e: Exception) { e.printStackTrace() }
 
         // 2) Pergunta à VPS (no máximo 1 vez a cada 12 s). Sem resposta: fica o último destaque guardado.
@@ -2580,15 +2722,23 @@ class HomeActivity : AppCompatActivity() {
             try {
                 // "?_=" evita resposta velha guardada em cache no caminho.
                 val bruto = fetchUrlComTimeout("$URL_BASE_VPS/lg/config?_=$agora", 6000)
-                val novo = destaqueDoJson(JSONObject(bruto))
+                val json = JSONObject(bruto)
                 prefs.edit().putString(PREF_DESTAQUE_JSON, bruto).apply()
                 withContext(Dispatchers.Main) {
-                    if (!isFinishing && !isDestroyed) aplicarDestaqueVps(novo)
+                    if (!isFinishing && !isDestroyed) aplicarJsonVps(json)
                 }
             } catch (e: Exception) {
                 android.util.Log.w("VLTV_Destaque", "Sem resposta da VPS; fica o último destaque guardado: ${e.message}")
             }
         }
+    }
+
+    // ✅ NOVO: aplica tudo que vem da VPS de uma vez — modo dos banners, placar e destaque.
+    // No modo "placar" o destaque fica escondido mesmo se estiver ligado no painel.
+    private fun aplicarJsonVps(j: JSONObject) {
+        aplicarConfigBannersVps(j)
+        val d = destaqueDoJson(j)
+        aplicarDestaqueVps(if (bannerModo == "placar") d.copy(ativo = false) else d)
     }
 
     private fun aplicarDestaqueVps(d: DestaqueVps) {
@@ -2600,13 +2750,14 @@ class HomeActivity : AppCompatActivity() {
             ultimoFeaturedTitleAplicado = null
             featuredBannerEncontrado = false
             idDestaque++
+            aplicarModoBanners()
             return
         }
 
         // Nada mudou desde a última vez: não mexe (evita piscar).
         if (d == destaqueAplicado) {
             if (featuredBannerEncontrado) {
-                card.visibility = View.VISIBLE
+                aplicarModoBanners()
             } else {
                 // ✅ CORRIGIDO: se o título ainda não tinha sido achado (1ª abertura: o catálogo
                 // ainda estava sendo gravado no banco), tenta de novo em vez de desistir.
@@ -2858,9 +3009,10 @@ class HomeActivity : AppCompatActivity() {
                         return@withContext
                     }
 
-                    card.visibility = View.VISIBLE
                     ultimoFeaturedTitleAplicado = title
                     featuredBannerEncontrado = true
+                    card.visibility = View.VISIBLE
+                    aplicarModoBanners() // no modo intercalar, pode ser a vez do placar
 
                     val launchDetail: () -> Unit = {
                         val intent = if (isSeriesRC)
@@ -2923,6 +3075,8 @@ class HomeActivity : AppCompatActivity() {
             if (gameRotationList.size >= 2) {
                 iniciarRotacaoJogos()
             }
+            // Religa o selo "Ao vivo" pulsando (é pausado no onPause).
+            if (gameRotationIndex in gameRotationList.indices) mostrarJogoRotacao(gameRotationIndex)
 
             carregarContinuarAssistindoLocal()
             setupBottomNavigation()
@@ -2938,6 +3092,9 @@ class HomeActivity : AppCompatActivity() {
         super.onPause()
         bannerHandler.removeCallbacksAndMessages(null)
         gameRotationHandler.removeCallbacksAndMessages(null)
+        intercalarHandler.removeCallbacksAndMessages(null)
+        intercalacaoAgendada = false
+        pulsoAoVivo?.cancel()
     }
 
     override fun onDestroy() {
