@@ -1,6 +1,6 @@
 package com.vltv.play
 
-// Modelo simples para suportar tanto Firebase quanto Xtream
+// Modelo simples para suportar dados da VPS e do Xtream
 data class VodItem(
     val id: String = "",
     val name: String = "",

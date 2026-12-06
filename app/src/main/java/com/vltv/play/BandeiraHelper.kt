@@ -141,7 +141,7 @@ object BandeiraHelper {
     )
 
     /**
-     * Recebe o título do Firebase (ex: "Brasil x Escócia")
+     * Recebe o título vindo da VPS (ex: "Brasil x Escócia")
      * e retorna formatado com bandeiras (ex: "🇧🇷  Brasil  ×  Escócia  🏴󠁧󠁢󠁳󠁣󠁴󠁿")
      * Funciona com separadores: "x", "X", "vs", "×"
      */

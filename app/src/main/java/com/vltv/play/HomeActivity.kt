@@ -2590,7 +2590,7 @@ class HomeActivity : AppCompatActivity() {
 
     // ───────────────────────────────────────────────────────────────────
     // ✅ Destaque da semana — vem da VPS (painel admin > aba "Destaque da semana"),
-    // o MESMO destaque que aparece nas TVs LG e Samsung. Substitui o Firebase Remote Config
+    // o MESMO destaque que aparece nas TVs LG e Samsung.
     // (chaves show_featured_banner / featured_* não são mais lidas).
     //   destaque_ativo   "true" | "false"      destaque_tipo   "filmes" | "series"
     //   destaque_nome    nome (igual ao TMDB)  destaque_sinopse texto opcional (vazio = sinopse do TMDB)
