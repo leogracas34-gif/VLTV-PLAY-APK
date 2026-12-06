@@ -166,7 +166,6 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:34.15.0"))
     implementation("com.google.firebase:firebase-analytics")
     implementation("com.google.firebase:firebase-firestore")
-    implementation("com.google.firebase:firebase-config")
     implementation("com.google.firebase:firebase-auth")
     // ✅ NOVO: Crashlytics — versão vem do firebase-bom acima, por isso
     // não tem número de versão aqui (igual aos outros artefatos Firebase
