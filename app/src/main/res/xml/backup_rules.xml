@@ -13,4 +13,6 @@
         de vir de um login real.
     -->
     <exclude domain="sharedpref" path="vltv_device_marker.xml"/>
+    <!-- Login e senha do cliente (vltv_prefs) não vão para o backup do Google. -->
+    <exclude domain="sharedpref" path="vltv_prefs.xml"/>
 </full-backup-content>
