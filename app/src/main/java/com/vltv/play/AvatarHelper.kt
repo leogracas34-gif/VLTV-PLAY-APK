@@ -3,7 +3,7 @@ package com.vltv.play
 import android.content.Context
 
 /**
- * Avatares próprios do VLTV — os MESMOS 12 da TV (bichinhos originais, sem personagem de ninguém).
+ * Avatares próprios do VLTV — os MESMOS 13 da TV (carinhas originais, sem personagem de ninguém).
  *
  * - Na nuvem/TV o avatar é "vltv:<id>"  (ex.: "vltv:raposa").
  * - No celular é o drawable "av_vltv_<id>" (ex.: "av_vltv_raposa").
@@ -19,24 +19,25 @@ object AvatarHelper {
 
     /** Ordem igual à da TV (avatares.js). NÃO mude a ordem: o avatar automático depende dela. */
     val IDS = arrayOf(
-        "raposa", "gato", "coruja", "urso", "robo", "astronauta",
+        "cinza", "raposa", "gato", "coruja", "urso", "robo", "astronauta",
         "dino", "polvo", "coelho", "sapo", "pinguim", "alien"
     )
 
     val NOMES = mapOf(
         "raposa" to "Raposa", "gato" to "Gato", "coruja" to "Coruja", "urso" to "Urso",
         "robo" to "Robô", "astronauta" to "Astronauta", "dino" to "Dino", "polvo" to "Polvo",
-        "coelho" to "Coelho", "sapo" to "Sapo", "pinguim" to "Pinguim", "alien" to "Alien"
+        "coelho" to "Coelho", "sapo" to "Sapo", "pinguim" to "Pinguim", "alien" to "Alien",
+        "cinza" to "Cinza"
     )
 
-    /** Avatar automático: mesma conta da TV (h = h*31 + código, módulo 9973; índice = h % 12). */
+    /** Avatar automático: mesma conta da TV (h = h*31 + código, módulo 9973; índice = h % 13). */
     fun automatico(perfilId: String): String {
         var h = 0
         for (ch in perfilId) h = (h * 31 + ch.code) % 9973
         return PREFIXO + IDS[h % IDS.size]
     }
 
-    /** "av_vltv_raposa" → "raposa" (ou null se não for um dos 12 avatares). */
+    /** "av_vltv_raposa" → "raposa" (ou null se não for um dos 13 avatares). */
     fun idDoAnimal(drawableName: String?): String? {
         if (drawableName == null || !drawableName.startsWith(PREFIXO)) return null
         val id = drawableName.removePrefix(PREFIXO)
