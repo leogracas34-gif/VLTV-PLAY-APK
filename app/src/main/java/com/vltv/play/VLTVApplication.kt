@@ -31,6 +31,7 @@ class VLTVApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        ApkVisual.iniciar(this)
 
         // ── ✅ NOVO: liga o observador de downloads do Media3 ──────────────────
         // Precisa ser chamado uma única vez, aqui, pra já estar ativo antes
