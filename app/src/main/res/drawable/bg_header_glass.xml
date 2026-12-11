@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NOVO HOME — header flutuante estilo "glass": gradiente escuro que
+     esmaece pra transparente. (Linha vermelha fina na borda inferior
+     removida a pedido — ficava saindo do "VLTV" e atravessando a tela.) -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:angle="270"
+                android:startColor="#EC0B0B0C"
+                android:endColor="#000B0B0C"/>
+        </shape>
+    </item>
+
+</layer-list>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cabeçalho do celular (retrato): degradê escuro no topo que some para transparente.
+     A logo e o botão de Downloads ficam legíveis e o banner aparece por baixo, mudando junto com o carrossel. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient
+        android:angle="270"
+        android:startColor="#D9000000"
+        android:centerColor="#80000000"
+        android:endColor="#00000000"/>
+</shape>
