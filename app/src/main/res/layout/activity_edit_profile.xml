@@ -94,7 +94,7 @@
         android:layout_height="wrap_content"
         android:layout_marginBottom="30dp"
         android:text="Eliminar Perfil"
-        android:textColor="#C1443B"
+        android:textColor="#2563EB"
         android:textSize="16sp"
         android:textStyle="bold"
         app:layout_constraintBottom_toBottomOf="parent"

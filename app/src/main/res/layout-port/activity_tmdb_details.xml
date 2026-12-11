@@ -83,7 +83,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="16dp"
                 android:layout_marginTop="4dp"
-                android:textColor="#C1443B"
+                android:textColor="#2563EB"
                 android:textSize="12sp"
                 android:textStyle="bold"/>
 

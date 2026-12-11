@@ -650,7 +650,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="📺  Globo / SporTV"
-                            android:textColor="#C1443B"
+                            android:textColor="#2563EB"
                             android:textSize="12sp"
                             android:textStyle="bold"
                             android:layout_marginTop="4dp"/>
@@ -696,7 +696,7 @@
                 <View
                     android:layout_width="3dp"
                     android:layout_height="16dp"
-                    android:background="#C1443B"
+                    android:background="#2563EB"
                     android:layout_marginEnd="10dp"/>
 
                 <TextView
@@ -737,7 +737,7 @@
                 <View
                     android:layout_width="3dp"
                     android:layout_height="16dp"
-                    android:background="#C1443B"
+                    android:background="#2563EB"
                     android:layout_marginEnd="10dp"/>
                 <TextView
                     android:layout_width="wrap_content"
@@ -774,7 +774,7 @@
                 <View
                     android:layout_width="3dp"
                     android:layout_height="16dp"
-                    android:background="#C1443B"
+                    android:background="#2563EB"
                     android:layout_marginEnd="10dp"/>
                 <TextView
                     android:layout_width="wrap_content"
@@ -810,7 +810,7 @@
                 <View
                     android:layout_width="3dp"
                     android:layout_height="16dp"
-                    android:background="#C1443B"
+                    android:background="#2563EB"
                     android:layout_marginEnd="10dp"/>
                 <TextView
                     android:layout_width="wrap_content"
@@ -846,7 +846,7 @@
                 <View
                     android:layout_width="3dp"
                     android:layout_height="16dp"
-                    android:background="#C1443B"
+                    android:background="#2563EB"
                     android:layout_marginEnd="10dp"/>
                 <TextView
                     android:layout_width="wrap_content"
@@ -882,7 +882,7 @@
                 <View
                     android:layout_width="3dp"
                     android:layout_height="16dp"
-                    android:background="#C1443B"
+                    android:background="#2563EB"
                     android:layout_marginEnd="10dp"/>
                 <TextView
                     android:layout_width="wrap_content"

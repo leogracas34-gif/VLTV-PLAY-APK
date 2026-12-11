@@ -545,7 +545,7 @@ class DetailsActivity : AppCompatActivity() {
                 isIndeterminate = false
                 max = 100
                 trackThickness = 3.toPx()
-                setIndicatorColor(Color.parseColor("#E50914"))
+                setIndicatorColor(Color.parseColor("#2563EB"))
                 trackColor = Color.parseColor("#33FFFFFF")
                 visibility = View.GONE
             }

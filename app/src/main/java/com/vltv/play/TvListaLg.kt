@@ -21,7 +21,7 @@ import kotlin.math.roundToInt
  *
  *  - painel: fundo #141416, borda de 3 px #2E2E34 (vira #FF4B55 quando o foco está na lista), cantos de 18 px;
  *  - item: 84 px de altura, 6 px de espaço, texto de 27 px, cantos de 12 px, borda de 3 px;
- *  - item com foco: fundo vermelho #E50914 com borda branca;
+ *  - item com foco: fundo vermelho #2563EB com borda branca;
  *  - categoria aberta (sem foco): fundo #1F1F23, borda #2E2E34 e faixa clara #FF4B55 de 8 px na esquerda.
  *
  * As medidas da LG são de uma tela 1920x1080; aqui tudo é proporcional à altura real da tela.
@@ -31,7 +31,7 @@ object TvListaLg {
     private const val COR_PAINEL = 0xFF141416.toInt()
     private const val COR_PAINEL_2 = 0xFF1F1F23.toInt()
     private const val COR_BORDA = 0xFF2E2E34.toInt()
-    private const val COR_DESTAQUE = 0xFFE50914.toInt()
+    private const val COR_DESTAQUE = 0xFF2563EB.toInt()
     private const val COR_DESTAQUE_CLARO = 0xFFFF4B55.toInt()
     private const val COR_TEXTO = 0xFFF5F5F7.toInt()
     private const val TAG_PAINEL = "tv_lista_lg_painel"

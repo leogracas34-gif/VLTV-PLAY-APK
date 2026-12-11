@@ -352,8 +352,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="3dp"
                     android:indeterminate="true"
-                    android:indeterminateTint="#E50914"
-                    android:progressTint="#E50914"
+                    android:indeterminateTint="#2563EB"
+                    android:progressTint="#2563EB"
                     android:progressBackgroundTint="#2E2E34"/>
             </LinearLayout>
 

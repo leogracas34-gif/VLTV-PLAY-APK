@@ -110,7 +110,7 @@
                 android:id="@+id/progressBar"
                 android:layout_width="16dp"
                 android:layout_height="16dp"
-                android:indeterminateTint="#C1443B"
+                android:indeterminateTint="#2563EB"
                 android:visibility="gone"/>
         </LinearLayout>
 
@@ -151,7 +151,7 @@
             android:layout_width="30dp"
             android:layout_height="30dp"
             android:layout_gravity="center"
-            android:indeterminateTint="#C1443B"
+            android:indeterminateTint="#2563EB"
             android:visibility="visible"/>
 
         <!-- Faixa inferior com nome do canal — modo MINI.

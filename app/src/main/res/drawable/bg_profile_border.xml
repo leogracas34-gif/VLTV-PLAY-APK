@@ -2,7 +2,7 @@
     android:shape="oval">
     <stroke
         android:width="3dp"
-        android:color="#C1443B" /> <padding
+        android:color="#2563EB" /> <padding
         android:left="2dp"
         android:top="2dp"
         android:right="2dp"

@@ -95,7 +95,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="center_horizontal"
         android:text="Excluir perfil"
-        android:textColor="#C1443B"
+        android:textColor="#2563EB"
         android:textSize="14sp"
         android:padding="8dp"
         android:clickable="true"

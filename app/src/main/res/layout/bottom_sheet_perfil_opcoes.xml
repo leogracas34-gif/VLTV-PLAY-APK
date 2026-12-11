@@ -207,7 +207,7 @@
                 android:layout_weight="1"
                 android:layout_marginStart="16dp"
                 android:text="Excluir Perfil"
-                android:textColor="#C1443B"
+                android:textColor="#2563EB"
                 android:textSize="16sp"
                 android:fontFamily="sans-serif"/>
 
@@ -215,7 +215,7 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:src="@drawable/ic_chevron_right"
-                android:tint="#44C1443B"
+                android:tint="#442563EB"
                 android:contentDescription=""/>
         </LinearLayout>
 

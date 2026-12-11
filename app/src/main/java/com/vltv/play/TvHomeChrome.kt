@@ -103,7 +103,7 @@ object TvHomeChrome {
     //  com as mesmas proporções em qualquer TV, sem depender de dp.
     // ═══════════════════════════════════════════════════════════════════════════
     private val COR_SUAVE = 0xFF9C9CA8.toInt()
-    private val COR_ANEL = 0x80E50914.toInt()      // rgba(229,9,20,.5) — brilho do foco
+    private val COR_ANEL = 0x802563EB.toInt()      // rgba(229,9,20,.5) — brilho do foco
     private const val TAG_FOCO_GLOBAL = "tv_home_foco_global"
 
     private fun escala(a: AppCompatActivity): Float = a.resources.displayMetrics.heightPixels / 1080f
@@ -189,7 +189,7 @@ object TvHomeChrome {
         btnConfig?.margens(0, 0, -anel, 0)
         disco?.tamanho(i(76f), i(76f))
         disco?.background = seletor(
-            forma(0xFFE50914.toInt(), 0f, f(3f), Color.WHITE, oval = true),
+            forma(0xFF2563EB.toInt(), 0f, f(3f), Color.WHITE, oval = true),
             forma(0xFF141416.toInt(), 0f, f(3f), 0xFF2E2E34.toInt(), oval = true)
         )
         icone?.tamanho(i(44f), i(44f))

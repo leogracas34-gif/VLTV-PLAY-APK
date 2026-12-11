@@ -16,7 +16,7 @@
         android:id="@+id/viewCheck"
         android:layout_width="3dp"
         android:layout_height="22dp"
-        android:background="#C1443B"
+        android:background="#2563EB"
         android:layout_marginEnd="14dp"
         android:visibility="invisible"/>
 

@@ -11,7 +11,7 @@
         <layer-list>
             <item>
                 <shape android:shape="rectangle">
-                    <stroke android:width="4dp" android:color="#80E50914" />
+                    <stroke android:width="4dp" android:color="#802563EB" />
                     <corners android:radius="14dp" />
                 </shape>
             </item>
@@ -21,7 +21,7 @@
                 android:right="3dp"
                 android:bottom="3dp">
                 <shape android:shape="rectangle">
-                    <solid android:color="#E50914" />
+                    <solid android:color="#2563EB" />
                     <stroke android:width="2dp" android:color="#FFFFFF" />
                     <corners android:radius="11dp" />
                 </shape>
@@ -31,7 +31,7 @@
 
     <item android:state_pressed="true">
         <shape android:shape="rectangle">
-            <solid android:color="#E50914" />
+            <solid android:color="#2563EB" />
             <stroke android:width="2dp" android:color="#FFFFFF" />
             <corners android:radius="12dp" />
         </shape>

@@ -114,7 +114,7 @@
             android:text="Ir para o próximo"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
-            android:backgroundTint="#C1443B"
+            android:backgroundTint="#2563EB"
             android:focusable="true"
             android:focusableInTouchMode="true"
             style="@style/Widget.AppCompat.Button.Colored"/>

@@ -133,7 +133,7 @@
             android:textColor="#FFFFFF"
             android:textSize="13sp"
             android:textStyle="bold"
-            android:backgroundTint="#C1443B"
+            android:backgroundTint="#2563EB"
             android:focusable="true"
             android:focusableInTouchMode="true"
             android:stateListAnimator="@null"

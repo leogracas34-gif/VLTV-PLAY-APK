@@ -49,7 +49,7 @@
             android:paddingHorizontal="10dp"
             android:paddingVertical="6dp"
             android:text="Limpar"
-            android:textColor="#C1443B"
+            android:textColor="#2563EB"
             android:textSize="12.5sp"
             android:textStyle="bold"
             android:background="?attr/selectableItemBackgroundBorderless"

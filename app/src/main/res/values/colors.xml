@@ -11,10 +11,10 @@
          escuros do mesmo degradê (usados em bg_home_red.xml e onde
          antes havia o degradê dourado). Os nomes antigos (mocha_gold*)
          foram renomeados pra refletir a cor de verdade. -->
-    <color name="brand_red">#C1443B</color>
-    <color name="brand_red_mid">#96332B</color>
-    <color name="brand_red_dark">#96332B</color>
-    <color name="brand_red_darkest">#5E1F1C</color>
+    <color name="brand_red">#2563EB</color>
+    <color name="brand_red_mid">#1D4ED8</color>
+    <color name="brand_red_dark">#1D4ED8</color>
+    <color name="brand_red_darkest">#1E3A8A</color>
 
     <!-- ✅ NOVO: o dourado antigo (mocha_gold) não desapareceu — ele
          virou o acento EXCLUSIVO da seção "Jogos retrô" (ver
@@ -27,12 +27,12 @@
 
     <!-- ✅ Fundos/textos da Home (não são a cor de acento — continuam
          quase-preto/creme independente da paleta escolhida acima). -->
-    <color name="mocha_bg">#0B0B0C</color>
+    <color name="mocha_bg">#0A0A0C</color>
     <color name="mocha_card">#17171A</color>
     <color name="mocha_cream">#F5F3EF</color>
     <color name="mocha_muted">#ADABA5</color>
 
-    <color name="background_dark">#0B0B0C</color>
+    <color name="background_dark">#0A0A0C</color>
     <color name="gray_text">#B0B0B0</color>
 
     <!-- Cores do Tema -->

@@ -140,8 +140,8 @@ class PausaLgOverlay(
         }
         barra = ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 1000
-            progressDrawable = GradientDrawable().apply { setColor(Color.parseColor("#E50914")); cornerRadius = 4 * dp }
-            progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#E50914"))
+            progressDrawable = GradientDrawable().apply { setColor(Color.parseColor("#2563EB")); cornerRadius = 4 * dp }
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#2563EB"))
             progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#59FFFFFF"))
             layoutParams = LinearLayout.LayoutParams(0, (5 * dp).toInt(), 1f)
         }

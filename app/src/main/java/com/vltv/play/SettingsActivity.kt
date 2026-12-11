@@ -1713,7 +1713,7 @@ class SettingsActivity : AppCompatActivity() {
         val tvSubtitulo = TextView(this).apply {
             text = if (isAtivo) "Perfil ativo" else "Toque em uma opção"
             textSize = 12f
-            setTextColor(if (isAtivo) Color.parseColor("#E50914") else Color.parseColor("#777777"))
+            setTextColor(if (isAtivo) Color.parseColor("#2563EB") else Color.parseColor("#777777"))
             gravity = Gravity.CENTER
         }
         header.addView(imgHeader)

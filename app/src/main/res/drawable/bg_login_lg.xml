@@ -22,8 +22,8 @@
                 android:centerX="0.1"
                 android:centerY="0.0"
                 android:gradientRadius="85%p"
-                android:startColor="#4DE50914"
-                android:endColor="#00E50914" />
+                android:startColor="#4D2563EB"
+                android:endColor="#002563EB" />
         </shape>
     </item>
 
@@ -48,8 +48,8 @@
                 android:centerX="0.5"
                 android:centerY="1.0"
                 android:gradientRadius="60%p"
-                android:startColor="#1FE50914"
-                android:endColor="#00E50914" />
+                android:startColor="#1F2563EB"
+                android:endColor="#002563EB" />
         </shape>
     </item>
 </layer-list>

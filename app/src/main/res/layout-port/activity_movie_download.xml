@@ -109,7 +109,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="6dp"
                 android:max="100"
-                android:progressTint="#C1443B"
+                android:progressTint="#2563EB"
                 android:progressBackgroundTint="#33FFFFFF" />
 
             <TextView
@@ -132,7 +132,7 @@
                 android:id="@+id/pbMovieProgress"
                 android:layout_width="96dp"
                 android:layout_height="96dp"
-                app:indicatorColor="#C1443B"
+                app:indicatorColor="#2563EB"
                 app:trackColor="#33FFFFFF"
                 app:trackThickness="6dp"
                 android:max="100" />

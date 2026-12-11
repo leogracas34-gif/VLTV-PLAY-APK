@@ -37,7 +37,7 @@
                 android:layout_height="40dp"
                 android:src="@drawable/ic_mic"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:tint="#C1443B"
+                android:tint="#2563EB"
                 android:contentDescription="Busca por voz" />
 
             <ImageButton

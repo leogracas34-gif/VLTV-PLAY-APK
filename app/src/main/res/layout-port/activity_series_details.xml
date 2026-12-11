@@ -338,7 +338,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:background="#000000"
-                app:tabIndicatorColor="#E50914"
+                app:tabIndicatorColor="#2563EB"
                 app:tabIndicatorGravity="top"
                 app:tabSelectedTextColor="#FFFFFF"
                 app:tabTextColor="#888888" />

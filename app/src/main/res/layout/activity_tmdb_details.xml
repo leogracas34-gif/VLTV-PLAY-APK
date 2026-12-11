@@ -84,7 +84,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:textColor="#C1443B"
+                    android:textColor="#2563EB"
                     android:textSize="13sp"
                     android:textStyle="bold"/>
 
