@@ -1,0 +1,233 @@
+package com.vltv.play
+
+import android.app.Activity
+import android.app.Application
+import android.app.UiModeManager
+import android.content.Context
+import android.content.res.ColorStateList
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.StateListDrawable
+import android.widget.ProgressBar
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewTreeObserver
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.TextView
+import com.bumptech.glide.Glide
+import okhttp3.Request
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.WeakHashMap
+import kotlin.concurrent.thread
+
+/** Aplica o visual da aba "App APK" do painel (/lg/apk-config). */
+object ApkVisual : Application.ActivityLifecycleCallbacks {
+    private const val URL = "https://api.vltvplay.tech/lg/apk-config"
+    private const val TAG_AVISO = "apk_aviso"
+    private val FUNDOS = listOf("#0A0A0C", "#0B0B0C", "#000000", "#141414").map { Color.parseColor(it) }
+    private val DESTAQUES = listOf("#2563EB", "#C1443B", "#E50914").map { Color.parseColor(it) }.toMutableList()
+
+    private val fundos = WeakHashMap<View, Int>()
+    private val marcadas = WeakHashMap<ImageView, String>()
+    private val logos = HashMap<Int, Bitmap>()
+    private var config = JSONObject()
+    private var ultimaBusca = 0L
+    private val ouvintes = WeakHashMap<Activity, ViewTreeObserver.OnGlobalLayoutListener>()
+
+    fun iniciar(app: Application) {
+        val salvo = app.getSharedPreferences("apk_visual", Context.MODE_PRIVATE).getString("json", "{}")
+        config = runCatching { JSONObject(salvo ?: "{}") }.getOrDefault(JSONObject())
+        app.registerActivityLifecycleCallbacks(this)
+    }
+
+    override fun onActivityResumed(activity: Activity) {
+        if (activity is PlayerActivity) return
+        val raiz = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
+        if (!ouvintes.containsKey(activity)) {
+            // Listas carregam depois da tela abrir: reaplica quando o layout muda.
+            var agendado = false
+            val ouvinte = ViewTreeObserver.OnGlobalLayoutListener {
+                if (!agendado) {
+                    agendado = true
+                    raiz.postDelayed({ agendado = false; aplicar(activity, raiz) }, 300)
+                }
+            }
+            raiz.viewTreeObserver.addOnGlobalLayoutListener(ouvinte)
+            ouvintes[activity] = ouvinte
+        }
+        aplicar(activity, raiz)
+        raiz.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                raiz.viewTreeObserver.removeOnPreDrawListener(this)
+                aplicar(activity, raiz)
+                return true
+            }
+        })
+        buscar(activity, raiz)
+    }
+
+    private fun buscar(activity: Activity, raiz: ViewGroup) {
+        val agora = System.currentTimeMillis()
+        if (agora - ultimaBusca < 30_000) return
+        ultimaBusca = agora
+        thread {
+            runCatching {
+                val pedido = Request.Builder().url("$URL?_=$agora").build()
+                SharedHttpClient.client.newCall(pedido).execute().use { r ->
+                    if (!r.isSuccessful) return@use
+                    val texto = r.body?.string() ?: return@use
+                    val novo = JSONObject(texto)
+                    activity.runOnUiThread {
+                        config = novo
+                        activity.getSharedPreferences("apk_visual", Context.MODE_PRIVATE)
+                            .edit().putString("json", texto).apply()
+                        if (!activity.isFinishing && !activity.isDestroyed) aplicar(activity, raiz)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun vale(inicio: String, fim: String): Boolean {
+        val hoje = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val i = config.optString(inicio)
+        val f = config.optString(fim)
+        return (i.isBlank() || hoje >= i) && (f.isBlank() || hoje <= f)
+    }
+
+    private fun cor(chave: String): Int? =
+        config.optString(chave).takeIf { it.isNotBlank() }?.let { runCatching { Color.parseColor(it) }.getOrNull() }
+
+    private fun aplicar(activity: Activity, raiz: ViewGroup) {
+        if (activity.isFinishing || activity.isDestroyed) return
+        val cores = vale("cor_inicio", "cor_fim")
+        percorrer(activity, raiz, if (cores) cor("cor_fundo") else null,
+            if (cores) cor("cor_destaque") ?: cor("cor_botao") else null)
+        if (cores) (cor("cor_destaque") ?: cor("cor_botao"))?.let { if (it !in DESTAQUES) DESTAQUES.add(it) }
+        recado(activity, raiz)
+    }
+
+    private fun percorrer(activity: Activity, v: View, fundo: Int?, botao: Int?) {
+        val tela = activity.resources.displayMetrics
+        val grande = v.width >= tela.widthPixels * 0.9 && v.height >= tela.heightPixels * 0.6
+        val bg: Drawable? = v.background
+        if (fundo != null && ((grande && bg is ColorDrawable && bg.color in FUNDOS) ||
+                (fundos.containsKey(v) && fundos[v] != fundo))) {
+            fundos[v] = fundo
+            val topo = ColorUtils.blendARGB(fundo, Color.WHITE, 0.07f)
+            v.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(topo, fundo))
+        }
+        if (botao != null) {
+            val tinta = ColorStateList.valueOf(botao)
+            if (v.backgroundTintList?.defaultColor in DESTAQUES) v.backgroundTintList = tinta
+            if (bg is ColorDrawable && bg.color in DESTAQUES) v.setBackgroundColor(botao) else pintar(bg, botao)
+            if (v is TextView && v.currentTextColor in DESTAQUES) v.setTextColor(botao)
+            if (v is ImageView && v.imageTintList?.defaultColor in DESTAQUES) v.imageTintList = tinta
+            if (v is ProgressBar && v.progressTintList?.defaultColor in DESTAQUES) v.progressTintList = tinta
+        }
+        if (v is ImageView) logo(activity, v)
+        if (v is ViewGroup) for (i in 0 until v.childCount) percorrer(activity, v.getChildAt(i), fundo, botao)
+    }
+
+    private fun pintar(d: Drawable?, cor: Int) {
+        when {
+            d is GradientDrawable && Build.VERSION.SDK_INT >= 24 && d.color?.defaultColor in DESTAQUES ->
+                (d.mutate() as GradientDrawable).setColor(cor)
+            d is LayerDrawable -> for (i in 0 until d.numberOfLayers) pintar(d.getDrawable(i), cor)
+            d is StateListDrawable && Build.VERSION.SDK_INT >= 29 ->
+                for (i in 0 until d.stateCount) pintar(d.getStateDrawable(i), cor)
+        }
+    }
+
+    /** Logo como na LG: a imagem do painel; sem ela, a logo VL na "cor da logo". */
+    private fun logo(activity: Activity, v: ImageView) {
+        val padrao = ContextCompat.getDrawable(activity, R.drawable.ic_logo_vl)?.constantState
+        val ehLogo = v.id == R.id.tvLogoVl || marcadas.containsKey(v) ||
+            (v.drawable != null && v.drawable.constantState == padrao)
+        if (!ehLogo) return
+        val url = if (vale("logo_inicio", "logo_fim")) config.optString("logo_url") else ""
+        val corLogo = (if (vale("cor_inicio", "cor_fim")) cor("cor_logo") else null) ?: DESTAQUES[0]
+        val chave = url.ifBlank { "cor:$corLogo" }
+        if (marcadas[v] == chave) return
+        marcadas[v] = chave
+        if (url.isNotBlank()) {
+            Glide.with(activity).load(url).placeholder(v.drawable).into(v)
+        } else {
+            Glide.with(activity).clear(v)
+            v.setImageBitmap(logoPintada(activity, corLogo))
+        }
+    }
+
+    /** Troca só as partes vermelhas ou azuis da logo; o V prata e a caixa ficam. */
+    private fun logoPintada(context: Context, cor: Int): Bitmap = logos.getOrPut(cor) {
+        val original = BitmapFactory.decodeResource(context.resources, R.drawable.logo_vl_marca)
+        val b = original.copy(Bitmap.Config.ARGB_8888, true)
+        val px = IntArray(b.width * b.height)
+        b.getPixels(px, 0, b.width, 0, 0, b.width, b.height)
+        val alvo = FloatArray(3).also { Color.colorToHSV(cor, it) }
+        val hsv = FloatArray(3)
+        for (i in px.indices) {
+            Color.colorToHSV(px[i], hsv)
+            if (hsv[1] > 0.35f && (hsv[0] < 25f || hsv[0] > 335f || hsv[0] in 200f..250f)) {
+                hsv[0] = alvo[0]
+                hsv[1] = hsv[1] * alvo[1]
+                px[i] = Color.HSVToColor(Color.alpha(px[i]), hsv)
+            }
+        }
+        b.setPixels(px, 0, b.width, 0, 0, b.width, b.height)
+        b
+    }
+
+    private fun recado(activity: Activity, raiz: ViewGroup) {
+        val titulo = config.optString("aviso_titulo")
+        var texto = if (vale("aviso_inicio", "aviso_ate")) config.optString("aviso_texto") else ""
+        if (texto.isNotBlank() && titulo.isNotBlank()) texto = "$titulo — $texto"
+        val ehTv = (activity.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager)
+            .currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+        val onde = config.optString("aviso_onde", "ambos")
+        val mostrar = activity is HomeActivity && texto.isNotBlank() && (onde == "ambos" || onde.isBlank() || (onde == "tv") == ehTv)
+        var faixa = raiz.findViewWithTag<TextView>(TAG_AVISO)
+        if (!mostrar) { faixa?.let { raiz.removeView(it) }; return }
+        if (faixa == null) {
+            faixa = TextView(activity).apply {
+                tag = TAG_AVISO
+                setTextColor(Color.WHITE)
+                setBackgroundColor(Color.parseColor("#CC000000"))
+                gravity = Gravity.CENTER
+                maxLines = 2
+                textSize = if (ehTv) 16f else 13f
+                setPadding(24, 12, 24, 12)
+            }
+            raiz.addView(faixa, FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
+                    bottomMargin = ((if (ehTv) 16 else 72) * activity.resources.displayMetrics.density).toInt()
+                })
+        }
+        val detalhe = ColorDrawable(cor("aviso_cor") ?: DESTAQUES[0])
+        faixa.background = LayerDrawable(arrayOf(detalhe, ColorDrawable(Color.parseColor("#E6101522"))))
+            .apply { setLayerInset(1, 10, 0, 0, 0) }
+        if (faixa.text.toString() != texto) faixa.text = texto
+    }
+
+    override fun onActivityDestroyed(activity: Activity) { ouvintes.remove(activity) }
+    override fun onActivityCreated(activity: Activity, state: Bundle?) {}
+    override fun onActivityStarted(activity: Activity) {}
+    override fun onActivityPaused(activity: Activity) {}
+    override fun onActivityStopped(activity: Activity) {}
+    override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) {}
+}
