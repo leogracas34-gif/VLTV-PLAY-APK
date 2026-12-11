@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- Logo "VL" igual à da LG/Samsung (caixa escura com borda vermelha, V prata, L vermelho com play). Imagem: logo_vl_marca.png -->
-<bitmap xmlns:android="http://schemas.android.com/apk/res/android"
-    android:src="@drawable/logo_vl_marca"
-    android:antialias="true"
-    android:filter="true"/>
