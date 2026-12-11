@@ -1,0 +1,960 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_tv_home_lg">
+
+    <!-- ═══ MEDIDAS DA LG (tela de 1920x1080, margem de 60px) EM PROPORÇÃO DA TELA ═══
+         Assim o layout fica igual em qualquer TV, sem depender de dp.
+         topo: 10→130 px | margem lateral: 60 px | rodapé termina em 1020 px -->
+    <androidx.constraintlayout.widget.Guideline
+        android:id="@+id/glTopo"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        app:layout_constraintGuide_percent="0.0093"/>
+    <androidx.constraintlayout.widget.Guideline
+        android:id="@+id/glTopoFim"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        app:layout_constraintGuide_percent="0.1204"/>
+    <androidx.constraintlayout.widget.Guideline
+        android:id="@+id/glRodapeFim"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        app:layout_constraintGuide_percent="0.9444"/>
+    <androidx.constraintlayout.widget.Guideline
+        android:id="@+id/glInicio"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        app:layout_constraintGuide_percent="0.03125"/>
+    <androidx.constraintlayout.widget.Guideline
+        android:id="@+id/glFim"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        app:layout_constraintGuide_percent="0.96875"/>
+
+    <!-- CABEÇALHO — igual ao .topo da LG: logo à esquerda; hora/data, vencimento,
+         perfil e engrenagem à direita. Fica ACIMA do banner (o banner começa
+         14px abaixo dele). Mesmo id headerLayout de antes. -->
+    <LinearLayout
+        android:id="@+id/headerLayout"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        app:layout_constraintTop_toTopOf="@id/glTopo"
+        app:layout_constraintBottom_toBottomOf="@id/glTopoFim"
+        app:layout_constraintStart_toStartOf="@id/glInicio"
+        app:layout_constraintEnd_toEndOf="@id/glFim">
+
+        <!-- Logo no canto esquerdo com o nome EMBAIXO (igual à Home da LG/Samsung). Nada ao lado da logo. -->
+        <LinearLayout
+            android:id="@+id/tvLogoBloco"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="center_horizontal">
+
+            <ImageView
+                android:id="@+id/tvLogoVl"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:src="@drawable/ic_logo_vl"
+                android:scaleType="fitCenter"
+                android:contentDescription="VLTV Play"/>
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal"
+                android:gravity="center">
+
+                <TextView
+                    android:id="@+id/tvLogoNome"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="VLTV"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:fontFamily="sans-serif-black"
+                    android:letterSpacing="0.2"
+                    android:maxLines="1"/>
+
+                <TextView
+                    android:id="@+id/tvLogoNome2"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:text="PLAY"
+                    android:textColor="#4681FF"
+                    android:textSize="12sp"
+                    android:textStyle="bold"
+                    android:fontFamily="sans-serif-black"
+                    android:letterSpacing="0.2"
+                    android:maxLines="1"/>
+            </LinearLayout>
+        </LinearLayout>
+
+
+        <TextView
+            android:id="@+id/tvHeaderTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:visibility="gone"/>
+
+        <ImageView
+            android:id="@+id/ivLogo"
+            android:layout_width="0dp"
+            android:layout_height="34dp"
+            android:layout_weight="1"
+            android:src="@mipmap/ic_launcher_vl"
+            android:scaleType="fitCenter"
+            android:contentDescription="Logo"
+            android:visibility="gone"/>
+
+        <View android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1"/>
+
+        <!-- Hora/data e vencimento (.conta da LG) -->
+        <LinearLayout
+            android:id="@+id/tvConta"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:gravity="end">
+            <TextView
+                android:id="@+id/tvHoraHome"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#9C9CA8"
+                android:textSize="12sp"
+                android:maxLines="1"/>
+            <TextView
+                android:id="@+id/tvVencimentoHome"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#9C9CA8"
+                android:textSize="13sp"
+                android:maxLines="1"/>
+        </LinearLayout>
+
+        <!-- Perfil (.btn-perfil da LG): avatar quadrado arredondado; a setinha só
+             aparece com o foco. O anel vermelho em volta do avatar é o ivPerfilAnel. -->
+        <LinearLayout
+            android:id="@+id/tvBtnPerfil"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:clickable="true"
+            android:focusable="true"
+            android:nextFocusRight="@id/tvBtnConfig"
+            android:nextFocusDown="@id/cardLiveTv"
+            android:contentDescription="Trocar de perfil">
+            <FrameLayout
+                android:id="@+id/tvPerfilAnel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:duplicateParentState="true">
+                <ImageView
+                    android:id="@+id/ivPerfilMini"
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:scaleType="centerCrop"
+                    android:duplicateParentState="true"
+                    android:src="@drawable/ic_profile_placeholder"/>
+            </FrameLayout>
+            <TextView
+                android:id="@+id/tvPerfilSeta"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="▾"
+                android:textColor="#F5F5F7"
+                android:textSize="14sp"
+                android:alpha="0"/>
+        </LinearLayout>
+
+        <!-- Configurações (.btn-engrenagem da LG): disco 76px + anel de foco de 8px -->
+        <FrameLayout
+            android:id="@+id/tvBtnConfig"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:clickable="true"
+            android:focusable="true"
+            android:nextFocusLeft="@id/tvBtnPerfil"
+            android:nextFocusDown="@id/cardSeries"
+            android:contentDescription="Configurações">
+            <FrameLayout
+                android:id="@+id/tvConfigDisco"
+                android:layout_width="76dp"
+                android:layout_height="76dp"
+                android:duplicateParentState="true">
+                <ImageView
+                    android:id="@+id/tvConfigIcone"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_settings"
+                    android:importantForAccessibility="no"/>
+            </FrameLayout>
+        </FrameLayout>
+
+        <!-- Downloads: não existe na TV (igual à LG). Mantido invisível só porque
+             a HomeActivity e o layout do celular usam este id. -->
+        <androidx.cardview.widget.CardView
+            android:id="@+id/cardDownloads"
+            android:layout_width="1dp"
+            android:layout_height="1dp"
+            android:visibility="gone"
+            android:focusable="false"
+            android:clickable="false"
+            app:cardElevation="0dp"
+            app:cardBackgroundColor="#00000000"/>
+
+    </LinearLayout>
+
+    <!-- SCROLL PRINCIPAL — começa ABAIXO do cabeçalho (o banner não passa mais por baixo da logo/hora/perfil) -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/nestedScrollView"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:fillViewport="true"
+        android:clipToPadding="false"
+        android:clipChildren="false"
+        android:overScrollMode="never"
+        app:layout_constraintTop_toBottomOf="@id/glTopoFim"
+        app:layout_constraintBottom_toTopOf="@id/tvFooter">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:clipChildren="false"
+            android:clipToPadding="false">
+
+            <!-- BANNER — mesma ideia do .banner da LG: caixa com cantos arredondados,
+                 610px de altura (de 1080), 1800px de largura. O anel vermelho (tvBannerAnel) e a
+                 borda branca (tvBannerBorda) aparecem quando o foco está dentro do banner. -->
+            <!-- LINHA DOS BANNERS — .banners da LG: banner de destaques (1100 px) + "Destaque da semana" (676 px) lado a lado.
+                 Quando a VPS desliga o destaque, o card some e o banner ocupa a largura toda. -->
+            <LinearLayout
+                android:id="@+id/tvBannerLinha"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:clipChildren="false"
+                android:clipToPadding="false">
+            <FrameLayout
+                android:id="@+id/tvBannerAnel"
+                android:layout_width="0dp"
+                android:layout_weight="1100"
+                android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:clipToPadding="false">
+                <androidx.cardview.widget.CardView
+                    android:id="@+id/tvBannerCard"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    app:cardElevation="0dp"
+                    app:cardCornerRadius="12dp"
+                    app:cardBackgroundColor="#141416">
+                    <androidx.viewpager2.widget.ViewPager2
+                        android:id="@+id/bannerViewPager"
+                        android:layout_width="match_parent"
+                        android:layout_height="250dp"
+                        android:clipToPadding="false"
+                        android:clipChildren="false"/>
+                    <View
+                        android:id="@+id/tvBannerBorda"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:focusable="false"
+                        android:clickable="false"
+                        android:visibility="invisible"/>
+                </androidx.cardview.widget.CardView>
+            </FrameLayout>
+
+                <!-- DESTAQUE DA SEMANA — .destaque da LG: fundo do título, degradê escuro embaixo,
+                     etiqueta dourada, título, sinopse (3 linhas) e botão branco ASSISTIR.
+                     Mesmos ids de antes (cardFeaturedBanner etc.). O wrapper some junto com o card
+                     (sincronizado em TvHomeChrome). -->
+                <FrameLayout
+                    android:id="@+id/tvDestaqueAnel"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="700"
+                    android:visibility="gone"
+                    android:clipChildren="false"
+                    android:clipToPadding="false">
+
+                    <androidx.cardview.widget.CardView
+                        android:id="@+id/cardFeaturedBanner"
+                        android:layout_width="match_parent"
+                        android:layout_height="300dp"
+                        android:visibility="gone"
+                        android:clickable="true"
+                        android:focusable="true"
+                        app:cardCornerRadius="12dp"
+                        app:cardElevation="0dp"
+                        app:cardBackgroundColor="#141416">
+
+                        <ImageView
+                            android:id="@+id/imgFeaturedBanner"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:scaleType="centerCrop"
+                            android:alpha="0.9"/>
+
+                        <View
+                            android:id="@+id/tvDestaqueGrad"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:background="@drawable/bg_tv_destaque_scrim"/>
+
+                        <View
+                            android:id="@+id/tvDestaqueBorda"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:focusable="false"
+                            android:clickable="false"/>
+
+                        <LinearLayout
+                            android:id="@+id/tvDestaqueConteudo"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:orientation="vertical"
+                            android:gravity="bottom"
+                            android:paddingStart="22dp"
+                            android:paddingEnd="22dp"
+                            android:paddingBottom="24dp">
+
+                            <TextView
+                                android:id="@+id/tvDestaqueEtiqueta"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="DESTAQUE DA SEMANA"
+                                android:textColor="#FFD700"
+                                android:textSize="12sp"
+                                android:textStyle="bold"
+                                android:letterSpacing="0.08"/>
+
+                            <TextView
+                                android:id="@+id/tvFeaturedTitle"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="Nome do Filme"
+                                android:textColor="#FFFFFF"
+                                android:textSize="23sp"
+                                android:textStyle="bold"
+                                android:maxLines="2"
+                                android:ellipsize="end"/>
+
+                            <TextView
+                                android:id="@+id/tvFeaturedSynopsis"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text=""
+                                android:textColor="#D9FFFFFF"
+                                android:textSize="11sp"
+                                android:maxLines="3"
+                                android:ellipsize="end"/>
+
+                            <LinearLayout
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:orientation="horizontal">
+
+                                <androidx.cardview.widget.CardView
+                                    android:id="@+id/btnFeaturedAssistir"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:clickable="true"
+                                    android:focusable="false"
+                                    app:cardCornerRadius="16dp"
+                                    app:cardElevation="0dp"
+                                    app:cardBackgroundColor="#FFFFFF">
+                                    <TextView
+                                        android:id="@+id/tvDestaqueBotaoTexto"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="▶  ASSISTIR"
+                                        android:textColor="#0A0A0C"
+                                        android:textSize="14sp"
+                                        android:textStyle="bold"
+                                        android:gravity="center"
+                                        android:paddingStart="18dp"
+                                        android:paddingEnd="18dp"
+                                        android:paddingTop="8dp"
+                                        android:paddingBottom="8dp"/>
+                                </androidx.cardview.widget.CardView>
+
+                                <!-- A LG não tem botão "Detalhes" no destaque: fica escondido (o id é usado pela HomeActivity) -->
+                                <androidx.cardview.widget.CardView
+                                    android:id="@+id/btnFeaturedDetalhes"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:visibility="gone"
+                                    android:clickable="false"
+                                    android:focusable="false"
+                                    app:cardElevation="0dp"
+                                    app:cardBackgroundColor="#00000000">
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="Detalhes"/>
+                                </androidx.cardview.widget.CardView>
+                            </LinearLayout>
+                        </LinearLayout>
+                    </androidx.cardview.widget.CardView>
+                </FrameLayout>
+            </LinearLayout>
+
+            <!-- BOTÕES GRANDES — .tiles da LG: 3 botões de 584x160 px, 24px de espaço.
+                 Cada botão fica dentro de um "anel" (tvAnelLive/Filmes/Series) que desenha o
+                 brilho vermelho de 8px do foco e cresce 3% (igual ao transform: scale(1.03)). -->
+            <LinearLayout
+                android:id="@+id/mainButtonsLayout"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:clipChildren="false"
+                android:clipToPadding="false">
+
+                <FrameLayout
+                    android:id="@+id/tvAnelLive"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:clipChildren="false">
+                    <androidx.cardview.widget.CardView
+                        android:id="@+id/cardLiveTv"
+                        android:layout_width="match_parent"
+                        android:layout_height="80dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        app:cardCornerRadius="11dp"
+                        app:cardElevation="0dp"
+                        app:cardBackgroundColor="#00000000">
+                        <LinearLayout
+                            android:id="@+id/tvTileLive"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:orientation="vertical"
+                            android:gravity="center_vertical|start"
+                            android:duplicateParentState="true"
+                            android:background="@drawable/bg_tv_tile_live">
+                            <TextView
+                                android:id="@+id/tvTileLiveTitulo"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="TV ao vivo"
+                                android:textColor="#F5F5F7"
+                                android:textSize="20sp"
+                                android:textStyle="bold"/>
+                            <TextView
+                                android:id="@+id/tvTileLiveSub"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Canais e programação"
+                                android:textColor="#D1FFFFFF"
+                                android:textSize="12sp"/>
+                        </LinearLayout>
+                    </androidx.cardview.widget.CardView>
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/tvAnelFilmes"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:clipChildren="false">
+                    <androidx.cardview.widget.CardView
+                        android:id="@+id/cardMovies"
+                        android:layout_width="match_parent"
+                        android:layout_height="80dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        app:cardCornerRadius="11dp"
+                        app:cardElevation="0dp"
+                        app:cardBackgroundColor="#00000000">
+                        <LinearLayout
+                            android:id="@+id/tvTileFilmes"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:orientation="vertical"
+                            android:gravity="center_vertical|start"
+                            android:duplicateParentState="true"
+                            android:background="@drawable/bg_tv_tile_filmes">
+                            <TextView
+                                android:id="@+id/tvTileFilmesTitulo"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Filmes"
+                                android:textColor="#F5F5F7"
+                                android:textSize="20sp"
+                                android:textStyle="bold"/>
+                            <TextView
+                                android:id="@+id/tvTileFilmesSub"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Catálogo de filmes"
+                                android:textColor="#D1FFFFFF"
+                                android:textSize="12sp"/>
+                        </LinearLayout>
+                    </androidx.cardview.widget.CardView>
+                </FrameLayout>
+
+                <FrameLayout
+                    android:id="@+id/tvAnelSeries"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:clipChildren="false">
+                    <androidx.cardview.widget.CardView
+                        android:id="@+id/cardSeries"
+                        android:layout_width="match_parent"
+                        android:layout_height="80dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        app:cardCornerRadius="11dp"
+                        app:cardElevation="0dp"
+                        app:cardBackgroundColor="#00000000">
+                        <LinearLayout
+                            android:id="@+id/tvTileSeries"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent"
+                            android:orientation="vertical"
+                            android:gravity="center_vertical|start"
+                            android:duplicateParentState="true"
+                            android:background="@drawable/bg_tv_tile_series">
+                            <TextView
+                                android:id="@+id/tvTileSeriesTitulo"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Séries"
+                                android:textColor="#F5F5F7"
+                                android:textSize="20sp"
+                                android:textStyle="bold"/>
+                            <TextView
+                                android:id="@+id/tvTileSeriesSub"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="Temporadas e episódios"
+                                android:textColor="#D1FFFFFF"
+                                android:textSize="12sp"/>
+                        </LinearLayout>
+                    </androidx.cardview.widget.CardView>
+                </FrameLayout>
+            </LinearLayout>
+
+            <!-- (o "Destaque da semana" fica ao lado do banner, na linha de cima — igual à LG) -->
+
+            <!-- BANNER JOGO AO VIVO / PLACAR (VPS) —
+                 layout remodelado: cantos mais arredondados, faixa
+                 "AO VIVO" com ponto pulsante quando game_banner_is_live,
+                 tipografia realinhada ao restante do app. Mesmos
+                 ids/estrutura interna usados pelo Kotlin
+                 (aplicarGameBanner()) — nenhuma mudança de código
+                 necessária. -->
+            <androidx.cardview.widget.CardView
+                android:id="@+id/cardGameBanner"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="24dp"
+                android:layout_marginEnd="24dp"
+                android:layout_marginTop="14dp"
+                android:visibility="gone"
+                android:clickable="true"
+                android:focusable="true"
+                app:cardCornerRadius="14dp"
+                app:cardElevation="8dp"
+                app:cardBackgroundColor="#17171A">
+
+                <ImageView
+                    android:id="@+id/imgGameBanner"
+                    android:layout_width="match_parent"
+                    android:layout_height="118dp"
+                    android:scaleType="centerCrop"
+                    android:alpha="0.45"/>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="118dp"
+                    android:background="#990B0B0C"/>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="118dp"
+                    android:orientation="horizontal"
+                    android:paddingStart="20dp"
+                    android:paddingEnd="20dp"
+                    android:gravity="center_vertical">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/tvGameBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Em breve"
+                            android:textColor="#F5F3EF"
+                            android:textSize="10sp"
+                            android:textStyle="bold"
+                            android:letterSpacing="0.12"
+                            android:paddingStart="8dp"
+                            android:paddingEnd="8dp"
+                            android:paddingTop="3dp"
+                            android:paddingBottom="3dp"
+                            android:background="#CC3D2E14"
+                            android:layout_marginBottom="6dp"/>
+
+                        <TextView
+                            android:id="@+id/tvGameTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Brasil x Escócia"
+                            android:textColor="#F5F3EF"
+                            android:textSize="17sp"
+                            android:textStyle="bold"
+                            android:fontFamily="sans-serif-medium"
+                            android:maxLines="1"
+                            android:ellipsize="end"/>
+
+                        <TextView
+                            android:id="@+id/tvGameDatetime"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="18 de Junho  •  16h00 (Brasília)"
+                            android:textColor="#ADABA5"
+                            android:textSize="12sp"
+                            android:layout_marginTop="3dp"/>
+
+                        <TextView
+                            android:id="@+id/tvGameChannel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="📺  Globo / SporTV"
+                            android:textColor="#2563EB"
+                            android:textSize="12sp"
+                            android:textStyle="bold"
+                            android:layout_marginTop="4dp"/>
+
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="▶"
+                        android:textColor="#F5F3EF"
+                        android:textSize="24sp"
+                        android:alpha="0.7"
+                        android:layout_marginStart="12dp"/>
+
+                </LinearLayout>
+
+            </androidx.cardview.widget.CardView>
+
+            <!-- FILEIRAS: fora da Home da TV (como na LG). Ficam aqui dentro de um grupo escondido
+                 só para manter os mesmos ids que o HomeActivity.kt usa. -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone"
+                android:descendantFocusability="blocksDescendants">
+
+            <!-- CONTINUAR ASSISTINDO -->
+            <LinearLayout
+                android:id="@+id/layoutContinueHeader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp"
+                android:paddingTop="24dp"
+                android:paddingBottom="10dp"
+                android:gravity="center_vertical"
+                android:layout_marginTop="20dp"
+                android:visibility="gone">
+
+                <View
+                    android:layout_width="3dp"
+                    android:layout_height="16dp"
+                    android:background="#2563EB"
+                    android:layout_marginEnd="10dp"/>
+
+                <TextView
+                    android:id="@+id/tvContinueWatching"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Continuar Assistindo"
+                    android:textColor="#F5F3EF"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.01"/>
+
+            </LinearLayout>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvContinueWatching"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipToPadding="false"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:overScrollMode="never"
+                android:orientation="horizontal"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                android:visibility="gone"/>
+
+            <!-- TOP 10 FILMES -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp"
+                android:paddingTop="24dp"
+                android:paddingBottom="10dp"
+                android:gravity="center_vertical">
+                <View
+                    android:layout_width="3dp"
+                    android:layout_height="16dp"
+                    android:background="#2563EB"
+                    android:layout_marginEnd="10dp"/>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Top 10 Filmes Hoje"
+                    android:textColor="#F5F3EF"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.01"/>
+            </LinearLayout>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvTop10Movies"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipToPadding="false"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:overScrollMode="never"
+                android:orientation="horizontal"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"/>
+
+            <!-- FILMES PARA VOCÊ -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp"
+                android:paddingTop="28dp"
+                android:paddingBottom="10dp"
+                android:gravity="center_vertical">
+                <View
+                    android:layout_width="3dp"
+                    android:layout_height="16dp"
+                    android:background="#2563EB"
+                    android:layout_marginEnd="10dp"/>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Filmes Para Você"
+                    android:textColor="#F5F3EF"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:fontFamily="sans-serif-medium"/>
+            </LinearLayout>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvRecentlyAdded"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipToPadding="false"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:overScrollMode="never"
+                android:orientation="horizontal"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"/>
+
+            <!-- TOP 10 SÉRIES -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp"
+                android:paddingTop="28dp"
+                android:paddingBottom="10dp"
+                android:gravity="center_vertical">
+                <View
+                    android:layout_width="3dp"
+                    android:layout_height="16dp"
+                    android:background="#2563EB"
+                    android:layout_marginEnd="10dp"/>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Top 10 Séries Hoje"
+                    android:textColor="#F5F3EF"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:fontFamily="sans-serif-medium"/>
+            </LinearLayout>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvTop10Series"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipToPadding="false"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:overScrollMode="never"
+                android:orientation="horizontal"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"/>
+
+            <!-- SÉRIES PARA VOCÊ -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp"
+                android:paddingTop="28dp"
+                android:paddingBottom="10dp"
+                android:gravity="center_vertical">
+                <View
+                    android:layout_width="3dp"
+                    android:layout_height="16dp"
+                    android:background="#2563EB"
+                    android:layout_marginEnd="10dp"/>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Séries Para Você"
+                    android:textColor="#F5F3EF"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:fontFamily="sans-serif-medium"/>
+            </LinearLayout>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvRecentSeries"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipToPadding="false"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:overScrollMode="never"
+                android:orientation="horizontal"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"/>
+
+            <!-- NOVIDADES -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp"
+                android:paddingTop="28dp"
+                android:paddingBottom="10dp"
+                android:gravity="center_vertical">
+                <View
+                    android:layout_width="3dp"
+                    android:layout_height="16dp"
+                    android:background="#2563EB"
+                    android:layout_marginEnd="10dp"/>
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Novidades"
+                    android:textColor="#F5F3EF"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    android:fontFamily="sans-serif-medium"/>
+            </LinearLayout>
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvNovidades"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipToPadding="false"
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp"
+                android:paddingBottom="24dp"
+                android:overScrollMode="never"
+                android:orientation="horizontal"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"/>
+
+            </LinearLayout>
+
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- RODAPÉ — .rodape da LG: "Listas" à esquerda, "Sair" à direita, terminando a 60px da borda de baixo -->
+    <LinearLayout
+        android:id="@+id/tvFooter"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        app:layout_constraintBottom_toBottomOf="@id/glRodapeFim"
+        app:layout_constraintStart_toStartOf="@id/glInicio"
+        app:layout_constraintEnd_toEndOf="@id/glFim">
+
+        <TextView
+            android:id="@+id/tvBtnListas"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:text="Listas"
+            android:textColor="#9C9CA8"
+            android:textSize="12sp"
+            android:clickable="true"
+            android:focusable="true"
+            android:nextFocusRight="@id/tvBtnSair"
+            android:background="@drawable/bg_tv_btn_discreto"/>
+
+        <View android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1"/>
+
+        <TextView
+            android:id="@+id/tvBtnSair"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:text="Sair"
+            android:textColor="#9C9CA8"
+            android:textSize="12sp"
+            android:clickable="true"
+            android:focusable="true"
+            android:nextFocusLeft="@id/tvBtnListas"
+            android:background="@drawable/bg_tv_btn_discreto"/>
+    </LinearLayout>
+
+
+</androidx.constraintlayout.widget.ConstraintLayout>
