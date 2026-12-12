@@ -41,6 +41,19 @@
                     android:layout_gravity="center"
                     android:src="@android:drawable/ic_media_play"
                     app:tint="#CCFFFFFF" />
+
+                <ProgressBar
+                    android:id="@+id/pbEpisodeProgress"
+                    style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="4dp"
+                    android:layout_gravity="bottom"
+                    android:progressBackgroundTint="#44FFFFFF"
+                    android:progressTint="#2563EB"
+                    android:progress="0"
+                    android:max="100"
+                    android:indeterminate="false"
+                    android:visibility="gone" />
             </androidx.cardview.widget.CardView>
         </FrameLayout>
 
