@@ -1371,6 +1371,8 @@ class SeriesDetailsActivity : AppCompatActivity() {
                 .centerCrop()
                 .into(holder.imgThumb)
 
+            val epId = ep.id.toIntOrNull() ?: 0
+
             // Barra do episódio: cheia se já terminou ou se é anterior ao episódio em que o usuário está.
             val pct = activity.percentualEpisodio(ep)
             if (pct >= 0) {
