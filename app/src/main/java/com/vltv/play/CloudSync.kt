@@ -624,7 +624,16 @@ object CloudSync {
         if (terminou) {
             val tinha = prefs.contains("${base}_pos")
             if (tinha) prefs.edit().remove("${base}_pos").remove("${base}_dur").apply()
-            return tinha
+            var mudou = tinha
+            // Episódio terminado em outro aparelho: guarda "assistido" (a barra do episódio fica cheia na tela de Detalhes).
+            if (ehSerie && it.optBoolean("fim", false)) {
+                val chaveVisto = "${perfil}_series_watched_$id"
+                if (!prefs.getBoolean(chaveVisto, false)) {
+                    prefs.edit().putBoolean(chaveVisto, true).apply()
+                    mudou = true
+                }
+            }
+            return mudou
         }
 
         val posMs = it.optLong("pos", 0L) * 1000L
@@ -642,6 +651,7 @@ object CloudSync {
         prefs.edit()
             .putLong("${base}_pos", posMs)
             .putLong("${base}_dur", durMs)
+            .apply { if (ehSerie) remove("${perfil}_series_watched_$id") }   // voltou a assistir: vale o progresso novo
             .putStringSet(keyIds, ids)
             .putString("${perfil}_history_name_$id", nome)
             .putString("${perfil}_history_icon_$id", icone)

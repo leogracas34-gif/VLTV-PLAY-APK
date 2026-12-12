@@ -1115,7 +1115,52 @@ class SeriesDetailsActivity : AppCompatActivity() {
         return null
     }
 
+    // ── Progresso de cada episódio na lista ──
+    // Regra: episódio terminado (marcado "assistido") ou ANTES do episódio mais adiantado que o usuário já começou
+    // aparece com a barra cheia; o episódio em andamento mostra o progresso real; os demais ficam sem barra.
+    // O cálculo é guardado (cache) e refeito quando a tela volta do player ou os episódios mudam (verificarResume).
+    private var cacheIndiceEpisodio: Map<String, Int>? = null
+    private var cacheLimiteAssistido: Int = -1
+
+    private fun refazerCacheProgresso() {
+        val prefs = getSharedPreferences("vltv_prefs", Context.MODE_PRIVATE)
+        val indice = HashMap<String, Int>()
+        var limite = -1
+        var i = 0
+        for (season in sortedSeasons) {
+            val eps = episodesBySeason[season] ?: continue
+            for (ep in eps) {
+                val sid = ep.id.toIntOrNull() ?: 0
+                indice[ep.id] = i
+                if (sid != 0) {
+                    val visto = prefs.getBoolean("${currentProfile}_series_watched_$sid", false)
+                    val pos   = prefs.getLong("${currentProfile}_series_resume_${sid}_pos", 0L)
+                    if (visto || pos > 1000L) limite = i
+                }
+                i++
+            }
+        }
+        cacheIndiceEpisodio = indice
+        cacheLimiteAssistido = limite
+    }
+
+    /** Percentual (0 a 100) da barra do episódio, ou -1 quando não deve aparecer barra. */
+    fun percentualEpisodio(ep: EpisodeStream): Int {
+        val sid = ep.id.toIntOrNull() ?: 0
+        if (sid == 0) return -1
+        if (cacheIndiceEpisodio == null) refazerCacheProgresso()
+        val prefs = getSharedPreferences("vltv_prefs", Context.MODE_PRIVATE)
+        if (prefs.getBoolean("${currentProfile}_series_watched_$sid", false)) return 100
+        val pos = prefs.getLong("${currentProfile}_series_resume_${sid}_pos", 0L)
+        val dur = prefs.getLong("${currentProfile}_series_resume_${sid}_dur", 0L)
+        val idx = cacheIndiceEpisodio?.get(ep.id) ?: -1
+        if (idx in 0 until cacheLimiteAssistido) return 100
+        if (pos > 0L && dur > 0L) return ((pos.toFloat() / dur.toFloat()) * 100).toInt().coerceIn(0, 100)
+        return -1
+    }
+
     private fun verificarResume() {
+        cacheIndiceEpisodio = null   // o progresso pode ter mudado: o próximo episódio da lista refaz o cálculo
         val prefs = getSharedPreferences("vltv_prefs", Context.MODE_PRIVATE)
         var epRecente: EpisodeStream? = null
         var maxPos = 0L; var maxDur = 0L
@@ -1326,13 +1371,11 @@ class SeriesDetailsActivity : AppCompatActivity() {
                 .centerCrop()
                 .into(holder.imgThumb)
 
-            val epId  = ep.id.toIntOrNull() ?: 0
-            val prefs = holder.itemView.context.getSharedPreferences("vltv_prefs", Context.MODE_PRIVATE)
-            val pos   = prefs.getLong("${profile}_series_resume_${epId}_pos", 0)
-            val dur   = prefs.getLong("${profile}_series_resume_${epId}_dur", 0)
-            if (pos > 0 && dur > 0) {
+            // Barra do episódio: cheia se já terminou ou se é anterior ao episódio em que o usuário está.
+            val pct = activity.percentualEpisodio(ep)
+            if (pct >= 0) {
                 holder.pbEpisodeProgress?.visibility = View.VISIBLE
-                holder.pbEpisodeProgress?.progress   = ((pos.toFloat() / dur.toFloat()) * 100).toInt()
+                holder.pbEpisodeProgress?.progress   = pct
             } else {
                 holder.pbEpisodeProgress?.visibility = View.GONE
             }

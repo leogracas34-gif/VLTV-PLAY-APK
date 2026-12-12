@@ -1105,6 +1105,7 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
                                     clearMovieResume(streamId)
                                 } else if (streamType == "series_offline") {
                                     clearSeriesResume(streamId)
+                                    marcarEpisodioAssistido(streamId)
                                     // ✅ NOVO: se tiver próximo episódio já
                                     // baixado, encadeia igual acontece no
                                     // fluxo online.
@@ -1244,6 +1245,7 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
                             clearMovieResume(streamId)
                         } else if (streamType == "series") {
                             clearSeriesResume(streamId)
+                            marcarEpisodioAssistido(streamId)
                             if (nextStreamId != 0 && !nextEpisodeLaunched) abrirProximoEpisodio()
                         } else if (streamType == "live") {
                             // Canal ao vivo não "termina": se acabou, a conexão caiu.
@@ -1466,6 +1468,7 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
         val percent = positionMs.toDouble() / durationMs.toDouble()
         if (positionMs < 30_000L || percent > 0.95) {
             clearSeriesResume(id)
+            if (percent > 0.95) marcarEpisodioAssistido(id)   // terminou: a tela de Detalhes mostra a barra cheia
             if (percent > 0.95 && streamType == "series") CloudSync.concluir(applicationContext, currentProfile, true, id, durationMs)
             return
         }
@@ -1473,6 +1476,7 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
         prefs.edit()
             .putLong("${getSeriesKey(id)}_pos", positionMs)
             .putLong("${getSeriesKey(id)}_dur", durationMs)
+            .remove(getSeriesWatchedKey(id))   // voltou a assistir: mostra o progresso de agora, não "concluído"
             .apply()
         // ✅ Mesmo critério do filme: histórico só pra streaming
         // ONLINE (streamType == "series"). Episódio offline (series_offline)
@@ -1501,6 +1505,16 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
                 }
             }
         }
+    }
+
+    // Episódio terminado: guarda "assistido" para a barra de progresso do episódio ficar cheia na tela de Detalhes
+    // (ao terminar, a posição salva é apagada, então sem isto o episódio ficava sem barra nenhuma).
+    private fun getSeriesWatchedKey(episodeStreamId: Int) = "${currentProfile}_series_watched_$episodeStreamId"
+
+    private fun marcarEpisodioAssistido(id: Int) {
+        getSharedPreferences("vltv_prefs", Context.MODE_PRIVATE).edit()
+            .putBoolean(getSeriesWatchedKey(id), true)
+            .apply()
     }
 
     private fun clearSeriesResume(id: Int) {
