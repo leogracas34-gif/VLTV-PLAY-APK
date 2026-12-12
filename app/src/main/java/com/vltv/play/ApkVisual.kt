@@ -102,11 +102,19 @@ object ApkVisual : Application.ActivityLifecycleCallbacks {
                         activity.getSharedPreferences("apk_visual", Context.MODE_PRIVATE)
                             .edit().putString("json", texto).apply()
                         if (!activity.isFinishing && !activity.isDestroyed) aplicar(activity, raiz)
+                        // Deixa a logo do painel guardada no aparelho: a abertura (Splash) já a usa na próxima vez, sem esperar a internet.
+                        logoDoPainel().takeIf { it.isNotBlank() }?.let {
+                            runCatching { Glide.with(activity.applicationContext).load(it).preload() }
+                        }
                     }
                 }
             }
         }
     }
+
+    /** Endereço da logo escolhida no painel (vazio = usar a logo padrão, ou fora do período da campanha). */
+    fun logoDoPainel(): String =
+        if (vale("logo_inicio", "logo_fim")) config.optString("logo_url").trim() else ""
 
     private fun vale(inicio: String, fim: String): Boolean {
         val hoje = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())

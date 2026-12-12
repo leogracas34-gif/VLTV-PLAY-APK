@@ -5,6 +5,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import android.os.Bundle
 import android.os.Handler
+import android.graphics.drawable.Drawable
 import android.os.Looper
 import android.util.Log
 import android.view.animation.AccelerateDecelerateInterpolator
@@ -13,6 +14,11 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.bumptech.glide.Glide
+import com.bumptech.glide.load.DataSource
+import com.bumptech.glide.load.engine.GlideException
+import com.bumptech.glide.request.RequestListener
+import com.bumptech.glide.request.target.Target
 import com.vltv.play.databinding.ActivitySplashBinding
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -79,6 +85,7 @@ class SplashActivity : AppCompatActivity() {
         aplicarModoImersivo()
         prepararEstadoInicial()
         animarEntrada()
+        mostrarLogoDoPainel()
 
         handler.postDelayed({
             // ✅ Rede de segurança: garante que tudo esteja no estado
@@ -120,14 +127,40 @@ class SplashActivity : AppCompatActivity() {
     }
 
     // Logo + nome entram juntos (fade + leve zoom), como uma abertura simples e limpa.
+    // A imagem padrão e a logo do painel (quando houver) entram com a mesma animação.
+    private fun imagensDaAbertura() = listOf(binding.ivSplashVltv, binding.ivSplashLogoPainel)
+
+    // Logo escolhida no painel (aba App APK), igual à tela de carregando da LG/Samsung. Só usa se JÁ estiver guardada no
+    // aparelho (a busca anterior guarda): assim a abertura nunca espera a internet. Na primeira vez após trocar a logo no
+    // painel ainda aparece a imagem padrão; a partir da abertura seguinte aparece a nova. Painel sem logo / fora do período:
+    // fica a imagem padrão.
+    private fun mostrarLogoDoPainel() {
+        val url = ApkVisual.logoDoPainel()
+        if (url.isBlank()) return
+        Glide.with(this)
+            .load(url)
+            .onlyRetrieveFromCache(true)
+            .listener(object : RequestListener<Drawable> {
+                override fun onLoadFailed(e: GlideException?, model: Any?, target: Target<Drawable>?, isFirstResource: Boolean): Boolean = false
+                override fun onResourceReady(resource: Drawable?, model: Any?, target: Target<Drawable>?, dataSource: DataSource?, isFirstResource: Boolean): Boolean {
+                    binding.ivSplashVltv.visibility = android.view.View.INVISIBLE
+                    binding.ivSplashLogoPainel.visibility = android.view.View.VISIBLE
+                    return false
+                }
+            })
+            .into(binding.ivSplashLogoPainel)
+    }
+
     private fun prepararEstadoInicial() {
-        binding.ivSplashVltv.alpha = 0f
-        binding.ivSplashVltv.scaleX = 1.06f
-        binding.ivSplashVltv.scaleY = 1.06f
+        imagensDaAbertura().forEach { it.alpha = 0f; it.scaleX = 1.06f; it.scaleY = 1.06f }
     }
 
     private fun animarEntrada() {
-        binding.ivSplashVltv.animate()
+        imagensDaAbertura().forEach { animarEntradaDe(it) }
+    }
+
+    private fun animarEntradaDe(vista: android.view.View) {
+        vista.animate()
             .alpha(1f)
             .scaleX(1f)
             .scaleY(1f)
@@ -135,18 +168,16 @@ class SplashActivity : AppCompatActivity() {
             .setInterpolator(AccelerateDecelerateInterpolator())
             .withEndAction {
                 // Força o estado final (aparelhos com a escala de animação desligada)
-                binding.ivSplashVltv.alpha = 1f
-                binding.ivSplashVltv.scaleX = 1f
-                binding.ivSplashVltv.scaleY = 1f
+                vista.alpha = 1f
+                vista.scaleX = 1f
+                vista.scaleY = 1f
             }
             .start()
     }
 
     // Rede de segurança: antes de sair, a imagem tem que estar visível, mesmo se a animação foi pulada.
     private fun garantirEstadoFinal() {
-        binding.ivSplashVltv.alpha = 1f
-        binding.ivSplashVltv.scaleX = 1f
-        binding.ivSplashVltv.scaleY = 1f
+        imagensDaAbertura().forEach { it.alpha = 1f; it.scaleX = 1f; it.scaleY = 1f }
     }
 
     // ✅ LICENÇA (igual à LG): antes de seguir para o login, confere se o aparelho
