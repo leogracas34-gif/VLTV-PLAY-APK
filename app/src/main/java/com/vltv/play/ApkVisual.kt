@@ -25,6 +25,7 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import com.bumptech.glide.Glide
 import okhttp3.Request
@@ -39,6 +40,10 @@ import kotlin.concurrent.thread
 object ApkVisual : Application.ActivityLifecycleCallbacks {
     private const val URL = "https://api.vltvplay.tech/lg/apk-config"
     private const val TAG_AVISO = "apk_aviso"
+    private const val TAG_AVISO_TV = "apk_aviso_tv"
+    private const val TAG_AVISO_BARRA = "apk_aviso_barra"
+    private const val TAG_AVISO_TITULO = "apk_aviso_titulo"
+    private const val TAG_AVISO_TEXTO = "apk_aviso_texto"
     private val FUNDOS = listOf("#0A0A0C", "#0B0B0C", "#000000", "#141414").map { Color.parseColor(it) }
     private val DESTAQUES = listOf("#2563EB", "#C1443B", "#E50914").map { Color.parseColor(it) }.toMutableList()
 
@@ -193,35 +198,158 @@ object ApkVisual : Application.ActivityLifecycleCallbacks {
         b
     }
 
+    /**
+     * Recado/campanha do painel (aviso_titulo, aviso_texto, aviso_cor, aviso_onde): um cartão arredondado dentro da
+     * própria Home, logo abaixo dos botões Ao vivo / Filmes / Séries e acima do "Destaque da semana".
+     * Rola junto com a tela (não fica por cima de nada, nem tampa a barra de baixo) e some quando a campanha acaba.
+     */
     private fun recado(activity: Activity, raiz: ViewGroup) {
-        val titulo = config.optString("aviso_titulo")
-        var texto = if (vale("aviso_inicio", "aviso_ate")) config.optString("aviso_texto") else ""
-        if (texto.isNotBlank() && titulo.isNotBlank()) texto = "$titulo — $texto"
+        val titulo = config.optString("aviso_titulo").trim()
+        val texto = if (vale("aviso_inicio", "aviso_ate")) config.optString("aviso_texto").trim() else ""
         val ehTv = (activity.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager)
             .currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
         val onde = config.optString("aviso_onde", "ambos")
-        val mostrar = activity is HomeActivity && texto.isNotBlank() && (onde == "ambos" || onde.isBlank() || (onde == "tv") == ehTv)
-        var faixa = raiz.findViewWithTag<TextView>(TAG_AVISO)
-        if (!mostrar) { faixa?.let { raiz.removeView(it) }; return }
-        if (faixa == null) {
-            faixa = TextView(activity).apply {
-                tag = TAG_AVISO
-                setTextColor(Color.WHITE)
-                setBackgroundColor(Color.parseColor("#CC000000"))
-                gravity = Gravity.CENTER
-                maxLines = 2
-                textSize = if (ehTv) 16f else 13f
-                setPadding(24, 12, 24, 12)
-            }
-            raiz.addView(faixa, FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
-                    bottomMargin = ((if (ehTv) 16 else 72) * activity.resources.displayMetrics.density).toInt()
-                })
+        val querMostrar = activity is HomeActivity && texto.isNotBlank() &&
+            (onde == "ambos" || onde.isBlank() || (onde == "tv") == ehTv)
+        if (ehTv) {
+            // TV: o cartão não cabe embaixo dos botões grandes (a Home da TV não rola), então vai no topo, no meio do
+            // cabeçalho, como na LG. Texto comprido corre devagar (letreiro).
+            pilulaTv(activity, raiz, if (querMostrar) (if (titulo.isBlank()) texto else "$titulo — $texto") else "")
+            return
         }
-        val detalhe = ColorDrawable(cor("aviso_cor") ?: DESTAQUES[0])
-        faixa.background = LayerDrawable(arrayOf(detalhe, ColorDrawable(Color.parseColor("#E6101522"))))
-            .apply { setLayerInset(1, 10, 0, 0, 0) }
-        if (faixa.text.toString() != texto) faixa.text = texto
+        val botoes = activity.findViewById<View>(R.id.mainButtonsLayout)
+        val pai = botoes?.parent as? LinearLayout
+        val mostrar = querMostrar && pai != null
+
+        var cartao = raiz.findViewWithTag<LinearLayout>(TAG_AVISO)
+        if (!mostrar || pai == null || botoes == null) {
+            cartao?.let { (it.parent as? ViewGroup)?.removeView(it) }
+            return
+        }
+        val dp = activity.resources.displayMetrics.density
+        fun px(v: Float) = (v * dp).toInt()
+
+        if (cartao == null) {
+            val barra = View(activity).apply { tag = TAG_AVISO_BARRA }
+            val tTitulo = TextView(activity).apply {
+                tag = TAG_AVISO_TITULO
+                setTextColor(Color.WHITE)
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                textSize = if (ehTv) 18f else 15f
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }
+            val tTexto = TextView(activity).apply {
+                tag = TAG_AVISO_TEXTO
+                setTextColor(Color.parseColor("#D0FFFFFF"))
+                textSize = if (ehTv) 16f else 13.5f
+                maxLines = 3
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setLineSpacing(0f, 1.1f)
+            }
+            val coluna = LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(px(16f), px(12f), px(16f), px(12f))
+                addView(tTitulo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+                addView(tTexto, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+            cartao = LinearLayout(activity).apply {
+                tag = TAG_AVISO
+                orientation = LinearLayout.HORIZONTAL
+                background = GradientDrawable().apply {
+                    cornerRadius = px(16f).toFloat()
+                    setColor(Color.parseColor("#E6101522"))
+                    setStroke(px(1f), Color.parseColor("#26FFFFFF"))
+                }
+                clipToOutline = true          // a barra de cor acompanha o canto arredondado
+                isFocusable = false
+                addView(barra, LinearLayout.LayoutParams(px(5f), ViewGroup.LayoutParams.MATCH_PARENT))
+                addView(coluna, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            }
+        }
+
+        val c: LinearLayout = cartao ?: return
+        // posição: logo depois dos botões Ao vivo / Filmes / Séries, com as mesmas margens laterais deles
+        val margemBotoes = botoes.layoutParams as? ViewGroup.MarginLayoutParams
+        val lateralIni = margemBotoes?.marginStart ?: px(20f)
+        val lateralFim = margemBotoes?.marginEnd ?: px(20f)
+        val desejado = pai.indexOfChild(botoes) + 1
+        val atual = c.parent
+        if (atual !== pai) {
+            (atual as? ViewGroup)?.removeView(c)
+            pai.addView(c, desejado, LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        } else if (pai.indexOfChild(c) != desejado) {
+            pai.removeView(c)
+            pai.addView(c, desejado, c.layoutParams)
+        }
+        (c.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            val topo = px(if (ehTv) 12f else 16f)
+            if (lp.marginStart != lateralIni || lp.marginEnd != lateralFim || lp.topMargin != topo) {
+                lp.setMargins(lateralIni, topo, lateralFim, 0)
+                lp.marginStart = lateralIni
+                lp.marginEnd = lateralFim
+                c.layoutParams = lp
+            }
+        }
+
+        val tTitulo = c.findViewWithTag<TextView>(TAG_AVISO_TITULO)
+        val tTexto = c.findViewWithTag<TextView>(TAG_AVISO_TEXTO)
+        if (tTitulo.text.toString() != titulo) tTitulo.text = titulo
+        tTitulo.visibility = if (titulo.isBlank()) View.GONE else View.VISIBLE
+        if (tTexto.text.toString() != texto) tTexto.text = texto
+        c.findViewWithTag<View>(TAG_AVISO_BARRA).setBackgroundColor(cor("aviso_cor") ?: DESTAQUES[0])
+    }
+
+    /** Aviso na TV: pílula discreta no meio do cabeçalho (igual à da LG). texto vazio = esconde. */
+    private fun pilulaTv(activity: Activity, raiz: ViewGroup, texto: String) {
+        var pilula = raiz.findViewWithTag<LinearLayout>(TAG_AVISO_TV)
+        if (texto.isBlank()) {
+            pilula?.let { (it.parent as? ViewGroup)?.removeView(it) }
+            return
+        }
+        val tela = activity.resources.displayMetrics
+        val k = tela.heightPixels / 1080f                    // medidas pensadas em 1080 px de altura
+        fun px(v: Float) = (v * k).toInt()
+        if (pilula == null) {
+            val bolinha = View(activity).apply {
+                tag = TAG_AVISO_BARRA
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL }
+            }
+            val t = TextView(activity).apply {
+                tag = TAG_AVISO_TEXTO
+                setTextColor(Color.WHITE)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, 22f * k)
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setSingleLine(true)
+                ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
+                marqueeRepeatLimit = -1
+                isSelected = true                            // o letreiro só anda com o texto "selecionado"
+                maxWidth = (tela.widthPixels * 0.40f).toInt()
+            }
+            pilula = LinearLayout(activity).apply {
+                tag = TAG_AVISO_TV
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(px(22f), px(8f), px(26f), px(8f))
+                background = GradientDrawable().apply {
+                    cornerRadius = px(26f).toFloat()
+                    setColor(Color.parseColor("#E6101522"))
+                    setStroke(maxOf(1, px(1.5f)), Color.parseColor("#33FFFFFF"))
+                }
+                isFocusable = false
+                addView(bolinha, LinearLayout.LayoutParams(px(12f), px(12f)).apply { marginEnd = px(14f) })
+                addView(t, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            }
+            raiz.addView(pilula, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = px(14f) })
+        }
+        val p: LinearLayout = pilula ?: return
+        val t = p.findViewWithTag<TextView>(TAG_AVISO_TEXTO)
+        if (t.text.toString() != texto) { t.text = texto; t.isSelected = false; t.isSelected = true }
+        (p.findViewWithTag<View>(TAG_AVISO_BARRA).background as? GradientDrawable)
+            ?.setColor(cor("aviso_cor") ?: DESTAQUES[0])
     }
 
     override fun onActivityDestroyed(activity: Activity) { ouvintes.remove(activity) }
