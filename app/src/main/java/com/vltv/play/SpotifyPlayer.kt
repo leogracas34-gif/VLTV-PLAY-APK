@@ -276,6 +276,7 @@ object SpotifyPlayer {
     private var contextoTroca: MutableContextWrapper? = null
     private var webView: WebView? = null
     private var monitorRegistrado = false
+    private var telaAtual: Activity? = null
     private var audioManager: AudioManager? = null
 
     // Quantos players de filme/série/canal estão abertos (o áudio deles não é do Spotify).
@@ -461,7 +462,8 @@ object SpotifyPlayer {
     }
 
     fun salvarCookies() {
-        CookieManager.getInstance().flush() // garante que o login não se perde
+        // Em segundo plano: gravar no disco na thread principal travava a volta da tela do Spotify.
+        Thread { try { CookieManager.getInstance().flush() } catch (e: Exception) { } }.start()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -641,7 +643,11 @@ object SpotifyPlayer {
             }
 
             override fun onActivityResumed(activity: Activity) {
-                hospedar(activity)
+                // Adiado: pendurar a WebView pesada do Spotify na hora atrasava a animação de voltar.
+                telaAtual = activity
+                handler.postDelayed({
+                    if (telaAtual === activity && !activity.isFinishing && !activity.isDestroyed) hospedar(activity)
+                }, 350L)
             }
 
             override fun onActivityDestroyed(activity: Activity) {
@@ -650,7 +656,9 @@ object SpotifyPlayer {
             }
 
             override fun onActivityStarted(activity: Activity) {}
-            override fun onActivityPaused(activity: Activity) {}
+            override fun onActivityPaused(activity: Activity) {
+                if (telaAtual === activity) telaAtual = null
+            }
             override fun onActivityStopped(activity: Activity) {}
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
         })
