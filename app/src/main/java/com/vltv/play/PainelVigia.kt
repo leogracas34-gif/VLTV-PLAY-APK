@@ -38,9 +38,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  *  - Só roda com o app aberto (em primeiro plano), nunca em segundo plano.
  *
  * Quando confere:
- *  - Ao abrir cada tela (no máximo 1 vez a cada 10 s).
- *  - A cada 30 s com o app aberto; a cada 10 s enquanto está numa tela de vídeo (filme, série, canal).
- *  - aoFalhaDeVideo(): pode ser chamado quando um canal/filme der erro (confere em até 4 s, e o
+ *  - Ao abrir cada tela (no máximo 1 vez a cada 2 s).
+ *  - A cada 5 s com o app aberto; a cada 3 s enquanto está numa tela de vídeo (filme, série, canal).
+ *  - aoFalhaDeVideo(): pode ser chamado quando um canal/filme der erro (confere em até 1 s, e o
  *    gateway confere o painel do cliente na mesma hora, sem esperar).
  *
  * Não mexe em: perfis, favoritos, histórico de assistir e downloads.
@@ -49,11 +49,11 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object PainelVigia {
 
-    private const val INTERVALO_MS = 30_000L          // conferência de rotina com o app aberto
-    private const val INTERVALO_VIDEO_MS = 10_000L    // idem, enquanto está numa tela de vídeo
-    private const val BATIDA_MS = 5_000L               // de quanto em quanto tempo o vigia olha o relógio
-    private const val MINIMO_ROTINA_MS = 10_000L      // intervalo mínimo entre conferências (troca de tela)
-    private const val MINIMO_FALHA_MS = 4_000L        // intervalo mínimo quando um canal/filme falha
+    private const val INTERVALO_MS = 5_000L           // conferência de rotina com o app aberto (era 30 s)
+    private const val INTERVALO_VIDEO_MS = 3_000L     // idem, enquanto está numa tela de vídeo (era 10 s)
+    private const val BATIDA_MS = 1_000L               // de quanto em quanto tempo o vigia olha o relógio
+    private const val MINIMO_ROTINA_MS = 2_000L       // intervalo mínimo entre conferências (troca de tela)
+    private const val MINIMO_FALHA_MS = 1_000L        // intervalo mínimo quando um canal/filme falha
     private const val MINIMO_ENTRE_TROCAS_MS = 60_000L // nunca refaz a lista duas vezes em seguida
 
     // Telas em que ainda não há lista aberta (ou que estão preparando a entrada): não conferem.
@@ -72,6 +72,19 @@ object PainelVigia {
     private var telaAtual: WeakReference<Activity>? = null
 
     private val ocupado = AtomicBoolean(false)
+
+    // Telas que precisam refazer a lista na hora quando o login é migrado (canais, filmes e séries).
+    private val ouvintesTroca = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+
+    /** Registra um aviso (Main thread) para quando o login migrar de painel. Devolve a função que remove o aviso: chame no onDestroy(). */
+    fun registrarOuvinteTroca(callback: () -> Unit): () -> Unit {
+        ouvintesTroca.add(callback)
+        return { ouvintesTroca.remove(callback) }
+    }
+
+    private fun avisarTroca() {
+        ouvintesTroca.forEach { try { it() } catch (e: Exception) { e.printStackTrace() } }
+    }
     @Volatile private var ultimaConferencia = 0L
     @Volatile private var ultimaTroca = 0L
 
@@ -90,6 +103,7 @@ object PainelVigia {
 
             override fun onActivityResumed(activity: Activity) {
                 telaAtual = WeakReference(activity)
+                conferir(false)   // voltou para o app (ex.: depois de migrar no painel): confere já
             }
 
             override fun onActivityStopped(activity: Activity) {
@@ -207,7 +221,9 @@ object PainelVigia {
             SyncManager.pararSyncPeriodica()   // uma sincronização do painel antigo não pode gravar depois da limpeza
             apagarCatalogoAntigo(a, user)
         }
+        ContentRepository.limpar()        // nenhuma tela lê lista do painel antigo da memória
         ContentRepository.recarregar(a)   // a memória passa a refletir o banco já vazio
+        avisarTroca()                     // canais ao vivo, filmes e séries refazem a lista agora, sem esperar a sincronização
         SyncManager.forcarResincronizacao(a) {
             ContentRepository.recarregar(a)
             SyncManager.iniciarSyncPeriodica(a)

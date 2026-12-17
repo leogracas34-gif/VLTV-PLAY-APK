@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
@@ -23,6 +25,7 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.constraintlayout.widget.ConstraintLayout
 import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.appcompat.app.AppCompatActivity
@@ -151,6 +154,24 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
     private val database by lazy { AppDatabase.getDatabase(this) }
 
     private val handler = Handler(Looper.getMainLooper())
+
+    // ═══════════════════════════════════════════════════════════════
+    //  PULAR ABERTURA / RESUMO (igual à LG/Samsung)
+    // ═══════════════════════════════════════════════════════════════
+    private var botaoPular: TextView? = null
+    private var trechosAbertura: List<AberturaHelper.Trecho> = emptyList()
+    private var trechoAtivo: AberturaHelper.Trecho? = null
+    private val trechosPulados = HashSet<Int>()
+    private var pularVisivelDesdeMs = 0L
+    private val ABERTURA_VISIVEL_MAX_MS = 12_000L
+
+    private val aberturaChecker = object : Runnable {
+        override fun run() {
+            val p = player
+            if (p != null && trechosAbertura.isNotEmpty()) atualizarBotaoPular(p.currentPosition / 1000.0)
+            handler.postDelayed(this, 500L)
+        }
+    }
 
     // Botão "Próximo episódio" (ver nextChecker). Antes aparecia por
     // PORCENTAGEM (98,5%), o que dava tempos diferentes conforme a duração
@@ -459,6 +480,7 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
 
         calcularProximoEpisodioAutomaticamente()
         iniciarCreditosAprendidos()
+        iniciarAbertura()
 
         // ✅ NOVO: offlineUri agora é o "content ID" do Media3 (gravado em
         // DownloadEntity.file_path), e offlineUrl é a URL original usada
@@ -471,6 +493,11 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
         val channelName = intent.getStringExtra("channel_name") ?: ""
         tvChannelName.text = if (channelName.isNotBlank()) channelName else "Canal"
         tvNowPlaying.text  = if (streamType == "live") "Carregando programacao..." else ""
+
+        // Canal ao vivo: a logo do canal aparece em cima do carregando (igual à LG).
+        if (streamType == "live") {
+            (loading as? VltvLoadingView)?.definirLogo(intent.getStringExtra("icon"))
+        }
 
         // ✅ Tela de pausa igual à da LG: aparece com o filme/episódio pausado por 5 s.
         pausaLg = PausaLgOverlay(
@@ -1016,6 +1043,101 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
     // "Assistido" em SeriesEpisodesActivity nunca apareceria.
     private fun isSeriesType(): Boolean = streamType == "series" || streamType == "series_offline"
 
+    // ═══════════════════════════════════════════════════════════════
+    //  PULAR ABERTURA / RESUMO — implementação
+    // ═══════════════════════════════════════════════════════════════
+    private fun nomeDaSerieParaAbertura(): String {
+        val extra = intent.getStringExtra("series_name")
+        if (!extra.isNullOrBlank()) return extra
+        // "T3E5 - Nome da série" (abertura normal pela tela da série)
+        val m = Regex("^T\\d+E\\d+\\s*-\\s*(.+)$").find(tvChannelName.text.toString())
+        return m?.groupValues?.get(1)?.trim().orEmpty()
+    }
+
+    private fun iniciarAbertura() {
+        if (streamType != "series" && streamType != "series_offline") return
+        val titulo = intent.getStringExtra("channel_name") ?: return
+        val m = Regex("^T(\\d+)E(\\d+)").find(titulo.trim()) ?: return
+        val temporada = m.groupValues[1].toIntOrNull() ?: return
+        val episodio = m.groupValues[2].toIntOrNull() ?: return
+        val nomeSerie = nomeDaSerieParaAbertura()
+        if (nomeSerie.isBlank()) return
+        lifecycleScope.launch {
+            val lista = withContext(Dispatchers.IO) {
+                AberturaHelper.buscar(applicationContext, nomeSerie, temporada, episodio)
+            }
+            if (isFinishing || isDestroyed || lista.isEmpty()) return@launch
+            trechosAbertura = lista
+            criarBotaoPular()
+            handler.removeCallbacks(aberturaChecker)
+            handler.post(aberturaChecker)
+        }
+    }
+
+    private fun criarBotaoPular() {
+        if (botaoPular != null) return
+        val dp = resources.displayMetrics.density
+        val raiz = playerView.parent as? ConstraintLayout ?: return
+        val fundo = GradientDrawable().apply {
+            setColor(Color.parseColor("#E6FFFFFF"))
+            cornerRadius = 8 * dp
+        }
+        val botao = TextView(this).apply {
+            text = "Pular abertura"
+            setTextColor(Color.BLACK)
+            textSize = 15f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding((22 * dp).toInt(), (11 * dp).toInt(), (22 * dp).toInt(), (11 * dp).toInt())
+            background = fundo
+            isFocusable = false
+            visibility = View.GONE
+            elevation = 12 * dp
+            setOnClickListener { pularTrechoAtual() }
+        }
+        val lp = ConstraintLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ).apply {
+            bottomToBottom = ConstraintLayout.LayoutParams.PARENT_ID
+            endToEnd = ConstraintLayout.LayoutParams.PARENT_ID
+            setMargins(0, 0, (28 * dp).toInt(), (110 * dp).toInt())
+        }
+        raiz.addView(botao, lp)
+        botaoPular = botao
+    }
+
+    private fun atualizarBotaoPular(posSeg: Double) {
+        val botao = botaoPular ?: return
+        val achado = trechosAbertura.firstOrNull {
+            !trechosPulados.contains(it.hashCode()) && posSeg >= it.iniSeg && posSeg < it.fimSeg - 1.0
+        }
+        if (achado == null) {
+            if (botao.visibility == View.VISIBLE) botao.visibility = View.GONE
+            trechoAtivo = null
+            return
+        }
+        if (trechoAtivo != achado) {
+            trechoAtivo = achado
+            pularVisivelDesdeMs = SystemClock.elapsedRealtime()
+        }
+        // O botão fica na tela só os primeiros segundos do trecho (como na LG).
+        if (SystemClock.elapsedRealtime() - pularVisivelDesdeMs > ABERTURA_VISIVEL_MAX_MS) {
+            botao.visibility = View.GONE
+            return
+        }
+        botao.text = if (achado.tipo == "recap") "Pular resumo" else "Pular abertura"
+        botao.visibility = View.VISIBLE
+    }
+
+    private fun pularTrechoAtual() {
+        val trecho = trechoAtivo ?: return
+        val p = player ?: return
+        trechosPulados.add(trecho.hashCode())
+        botaoPular?.visibility = View.GONE
+        trechoAtivo = null
+        p.seekTo((trecho.fimSeg * 1000.0).toLong())
+    }
+
     // ✅ NOVO: bloco de reprodução offline reescrito para usar o
     // CacheDataSource do Media3 (lendo do mesmo SimpleCache usado pelo
     // DownloadHelper pra baixar). "contentId" é a chave que localiza os
@@ -1338,6 +1460,7 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
         intent.putExtra("stream_ext",   extProximo)
         intent.putExtra("stream_type",  "series")
         intent.putExtra("series_id",    this.intent.getIntExtra("series_id", 0))
+        intent.putExtra("series_name",  nomeDaSerieParaAbertura())
         intent.putExtra("channel_name", novoTitulo)
         intent.putExtra("PROFILE_NAME", currentProfile)
 
@@ -1377,6 +1500,7 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
             intent.putExtra("offline_url",  dl.download_url)
             intent.putExtra("channel_name", novoTitulo)
             intent.putExtra("icon",         dl.image_url)
+            intent.putExtra("series_name",  nomeDaSerieParaAbertura())
             intent.putExtra("PROFILE_NAME", currentProfile)
 
             if (episodeList.isNotEmpty()) {
@@ -1585,6 +1709,10 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
                         btnPlayNextEpisode.performClick()
                         return true
                     }
+                    if (botaoPular?.visibility == View.VISIBLE) {
+                        pularTrechoAtual()
+                        return true
+                    }
                     if (playerView.isControllerFullyVisible) {
                         if (p.isPlaying) p.pause() else p.play()
                     } else {
@@ -1644,6 +1772,7 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
     override fun onDestroy() {
         pausaLg?.parar()
         super.onDestroy()
+        handler.removeCallbacks(aberturaChecker)
         handler.removeCallbacks(nextChecker)
         handler.removeCallbacks(religarRunnable)
         handler.removeCallbacks(vigiaTravamento)

@@ -138,9 +138,22 @@ class VodActivity : AppCompatActivity() {
             VodStream(it.stream_id, it.name, it.title, it.stream_icon, it.container_extension, it.rating, it.added, it.tmdb_release_date)
         }
 
+    // Login migrado de painel: a tela refaz a lista na hora (os IDs de filmes e séries mudam).
+    private var removerOuvinteTroca: (() -> Unit)? = null
+
+    override fun onDestroy() {
+        removerOuvinteTroca?.invoke()
+        removerOuvinteTroca = null
+        super.onDestroy()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_vod)
+
+        removerOuvinteTroca = PainelVigia.registrarOuvinteTroca {
+            if (!isFinishing && !isDestroyed) recreate()
+        }
 
         val vltvPrefs = getSharedPreferences("vltv_prefs", Context.MODE_PRIVATE)
         currentProfile = intent.getStringExtra("PROFILE_NAME")

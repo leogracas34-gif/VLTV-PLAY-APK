@@ -79,7 +79,7 @@ class LiveTvActivity : AppCompatActivity() {
 
     private lateinit var playerCard: View
     private lateinit var playerView: PlayerView
-    private lateinit var playerLoading: ProgressBar
+    private lateinit var playerLoading: VltvLoadingView
     private lateinit var tvPlayerChannelName: TextView
     private lateinit var playerMiniInfoBar: View
     private lateinit var expandedInfoBar: View
@@ -306,6 +306,9 @@ class LiveTvActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("vltv_prefs", Context.MODE_PRIVATE)
         username = prefs.getString("username", "") ?: ""
         password = prefs.getString("password", "") ?: ""
+
+        // Login migrado de painel: refaz categorias e canais na hora e volta ao mesmo canal.
+        removerOuvinteTroca = PainelVigia.registrarOuvinteTroca { aoTrocarPainel() }
 
         // ✅ aquece a resolução de DNS do servidor ativo em segundo
         // plano assim que a tela abre. Não resolve o problema de troca
@@ -670,6 +673,14 @@ class LiveTvActivity : AppCompatActivity() {
         else
             "$server/live/$username/$password/${canal.id}.$ext"
 
+        // Logo do canal em cima do carregando (menor no player pequeno, maior em tela cheia).
+        if (isExpanded) {
+            playerLoading.definirTamanhoAnel(56)
+            playerLoading.definirLogo(canal.icon, 180, 90)
+        } else {
+            playerLoading.definirTamanhoAnel(34)
+            playerLoading.definirLogo(canal.icon, 96, 48)
+        }
         playerLoading.visibility = View.VISIBLE
         tvPlayerChannelName.text = canal.name
         tvExpandedChannelName.text = canal.name
@@ -809,6 +820,42 @@ class LiveTvActivity : AppCompatActivity() {
         // ✅ agenda a busca única (bulk) de todos os canais, com atraso
         // de segurança — ver comentário da declaração de bulkFetchCall.
         agendarBulkFetchDeCanais()
+    }
+
+    private var removerOuvinteTroca: (() -> Unit)? = null
+    private var retomarCall: Call<List<LiveStream>>? = null
+
+    // Login migrado de painel (PainelVigia): os IDs dos canais mudam. Refaz categorias e canais e,
+    // se há um canal tocando, acha o mesmo canal pelo NOME no painel novo e toca de novo (aparece só o carregando).
+    private fun aoTrocarPainel() {
+        if (isFinishing || isDestroyed) return
+        val nomeAtual = canalAtual?.name
+        categoriasCall?.cancel()
+        canaisCall?.cancel()
+        bulkFetchCall?.cancel()
+        categoriaEmCarregamento = null
+        cachedCategories = null
+        channelsCache.clear()
+        bulkFetchFeito = false
+        carregarCategorias()
+        if (nomeAtual != null) retomarCanalPeloNome(nomeAtual)
+    }
+
+    private fun retomarCanalPeloNome(nome: String) {
+        retomarCall?.cancel()
+        val alvo = TituloCleaner.normalizarParaComparacao(nome)
+        val call = XtreamApi.service.getAllLiveStreams(username, password)
+        retomarCall = call
+        call.enqueue(object : Callback<List<LiveStream>> {
+            override fun onResponse(call: Call<List<LiveStream>>, response: Response<List<LiveStream>>) {
+                if (isFinishing || isDestroyed || retomarCall !== call) return
+                val achado = response.body()?.firstOrNull {
+                    TituloCleaner.normalizarParaComparacao(it.name) == alvo
+                } ?: return
+                selecionarCanal(achado)
+            }
+            override fun onFailure(call: Call<List<LiveStream>>, t: Throwable) { /* segue com o canal que está tocando */ }
+        })
     }
 
     // ✅ NOVO: espera BULK_FETCH_DELAY_MS antes de disparar a busca
@@ -1385,6 +1432,9 @@ class LiveTvActivity : AppCompatActivity() {
         handler.removeCallbacksAndMessages(PIP_CLOSE_TOKEN)
         handler.removeCallbacks(religarRunnable)
         handler.removeCallbacks(vigiaTravamento)
+        removerOuvinteTroca?.invoke()
+        removerOuvinteTroca = null
+        retomarCall?.cancel()
         categoriasCall?.cancel()
         canaisCall?.cancel()
         bulkFetchCall?.cancel()

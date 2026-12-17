@@ -1072,6 +1072,7 @@ class SeriesDetailsActivity : AppCompatActivity() {
         intent.putExtra("stream_id", streamId); intent.putExtra("stream_ext", ext)
         intent.putExtra("stream_type", "series")
         intent.putExtra("series_id", seriesId)   // a tela de pausa usa a logo e a avaliação da série
+        intent.putExtra("series_name", seriesName)   // o pular abertura/resumo procura a série pelo nome
         intent.putExtra("channel_name", "T${currentSeason}E${ep.episode_num} - $seriesName")
         intent.putExtra("PROFILE_NAME", currentProfile)
 
