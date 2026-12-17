@@ -23,7 +23,7 @@ import android.os.PowerManager
  *  - Mantém o app vivo com a tela bloqueada / no bolso (serviço mediaPlayback + WakeLock parcial).
  *  - Mostra a notificação de mídia (nome do app, título, artista e botões voltar / pausar / avançar),
  *    que também aparece na tela de bloqueio.
- *  - Os botões não tocam nada aqui: mandam o comando para a SpotifyActivity, que clica nos botões
+ *  - Os botões não tocam nada aqui: mandam o comando para o SpotifyPlayer, que clica nos botões
  *    do player web do Spotify que está dentro da WebView.
  */
 class SpotifyService : Service() {
@@ -75,10 +75,10 @@ class SpotifyService : Service() {
 
         sessao = MediaSession(this, "VltvSpotify").apply {
             setCallback(object : MediaSession.Callback() {
-                override fun onPlay() { if (!tocando) SpotifyActivity.enviarComando(SpotifyActivity.CMD_PLAY_PAUSE) }
-                override fun onPause() { if (tocando) SpotifyActivity.enviarComando(SpotifyActivity.CMD_PLAY_PAUSE) }
-                override fun onSkipToNext() { SpotifyActivity.enviarComando(SpotifyActivity.CMD_AVANCAR) }
-                override fun onSkipToPrevious() { SpotifyActivity.enviarComando(SpotifyActivity.CMD_VOLTAR) }
+                override fun onPlay() { if (!tocando) SpotifyPlayer.comando(SpotifyPlayer.CMD_PLAY_PAUSE) }
+                override fun onPause() { if (tocando) SpotifyPlayer.comando(SpotifyPlayer.CMD_PLAY_PAUSE) }
+                override fun onSkipToNext() { SpotifyPlayer.comando(SpotifyPlayer.CMD_AVANCAR) }
+                override fun onSkipToPrevious() { SpotifyPlayer.comando(SpotifyPlayer.CMD_VOLTAR) }
             })
             isActive = true
         }
@@ -99,9 +99,9 @@ class SpotifyService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         garantirPrimeiroPlano()
         when (intent?.action) {
-            ACAO_VOLTAR -> SpotifyActivity.enviarComando(SpotifyActivity.CMD_VOLTAR)
-            ACAO_PLAY_PAUSE -> SpotifyActivity.enviarComando(SpotifyActivity.CMD_PLAY_PAUSE)
-            ACAO_AVANCAR -> SpotifyActivity.enviarComando(SpotifyActivity.CMD_AVANCAR)
+            ACAO_VOLTAR -> SpotifyPlayer.comando(SpotifyPlayer.CMD_VOLTAR)
+            ACAO_PLAY_PAUSE -> SpotifyPlayer.comando(SpotifyPlayer.CMD_PLAY_PAUSE)
+            ACAO_AVANCAR -> SpotifyPlayer.comando(SpotifyPlayer.CMD_AVANCAR)
         }
         return START_NOT_STICKY
     }
