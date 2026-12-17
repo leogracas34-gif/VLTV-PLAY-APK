@@ -13,8 +13,23 @@
         android:background="#000000"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="12dp"
         android:paddingEnd="4dp">
+
+        <TextView
+            android:id="@+id/btnSpotifyVoltar"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:paddingStart="14dp"
+            android:paddingEnd="10dp"
+            android:text="‹"
+            android:textColor="#FFFFFF"
+            android:textSize="28sp"
+            android:textStyle="bold"
+            android:contentDescription="Voltar para o VLTV Play" />
 
         <TextView
             android:id="@+id/tvSpotifyStatus"
@@ -58,8 +73,9 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <WebView
-        android:id="@+id/spotifyWebView"
+    <!-- A WebView do Spotify é criada pelo SpotifyPlayer e colocada aqui por código. -->
+    <FrameLayout
+        android:id="@+id/spotifyContainer"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1" />
