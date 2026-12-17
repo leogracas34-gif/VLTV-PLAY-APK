@@ -155,24 +155,16 @@
             </intent-filter>
         </service>
 
-        <!-- ✅ TESTE (só para uso próprio): Spotify dentro do app. Tem um ícone próprio na tela
-             inicial ("Spotify (teste)") e roda numa tarefa separada, sem passar pela Splash/Login.
-             Para tirar: apague esta Activity, o serviço abaixo e os arquivos SpotifyActivity.kt,
-             SpotifyService.kt e activity_spotify.xml. -->
+        <!-- ✅ TESTE (só para uso próprio): Spotify dentro do app. Abre só pelo botão da Home do VLTV Play
+             (não tem ícone próprio). Para tirar: apague esta Activity, o serviço abaixo e os arquivos
+             SpotifyActivity.kt, SpotifyPlayer.kt, SpotifyService.kt e activity_spotify.xml. -->
         <activity
             android:name=".SpotifyActivity"
-            android:label="Spotify (teste)"
-            android:exported="true"
-            android:launchMode="singleTask"
-            android:taskAffinity="com.vltv.play.spotify"
+            android:exported="false"
+            android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode"
             android:screenOrientation="unspecified"
-            android:theme="@style/Theme.VLTVPlay">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:theme="@style/Theme.VLTVPlay" />
 
         <service
             android:name=".SpotifyService"
