@@ -329,6 +329,33 @@
 
             </LinearLayout>
 
+            <!-- ✅ TESTE: atalho do Spotify (uso próprio), logo abaixo do painel de atalhos.
+                 Abre a SpotifyActivity. Para tirar: apague este bloco, o clique no HomeActivity.kt
+                 e o arquivo drawable-nodpi/ic_spotify.png. -->
+            <LinearLayout
+                android:id="@+id/cardSpotifyHome"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginStart="20dp"
+                android:layout_marginEnd="20dp"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal"
+                android:gravity="center"
+                android:background="@drawable/bg_quick_actions_panel"
+                android:clickable="true"
+                android:focusable="true"
+                android:foreground="?attr/selectableItemBackground">
+
+                <ImageView
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
+                    android:adjustViewBounds="true"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_spotify"
+                    android:contentDescription="Spotify"/>
+
+            </LinearLayout>
+
             <!-- ========= SLOT ÚNICO: DESTAQUE DA SEMANA / PLACAR =========
                  Os dois cards têm EXATAMENTE a mesma altura (344dp) e ficam um
                  em cima do outro dentro deste FrameLayout. Assim, ao alternar
