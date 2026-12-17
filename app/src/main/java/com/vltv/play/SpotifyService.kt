@@ -53,8 +53,8 @@ class SpotifyService : Service() {
         }
 
         /** Chamado pela SpotifyActivity a cada leitura do player web. */
-        fun atualizar(titulo: String, artista: String, tocando: Boolean) {
-            instancia?.aplicarEstado(titulo, artista, tocando)
+        fun atualizar(titulo: String, artista: String, tocando: Boolean, posicaoMs: Long = 0L, duracaoMs: Long = 0L) {
+            instancia?.aplicarEstado(titulo, artista, tocando, posicaoMs, duracaoMs)
         }
     }
 
@@ -65,6 +65,8 @@ class SpotifyService : Service() {
     private var titulo = ""
     private var artista = ""
     private var tocando = false
+    private var posicaoMs = 0L
+    private var duracaoMs = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -79,6 +81,7 @@ class SpotifyService : Service() {
                 override fun onPause() { if (tocando) SpotifyPlayer.comando(SpotifyPlayer.CMD_PLAY_PAUSE) }
                 override fun onSkipToNext() { SpotifyPlayer.comando(SpotifyPlayer.CMD_AVANCAR) }
                 override fun onSkipToPrevious() { SpotifyPlayer.comando(SpotifyPlayer.CMD_VOLTAR) }
+                override fun onSeekTo(pos: Long) { SpotifyPlayer.buscar(pos) }
             })
             isActive = true
         }
@@ -146,34 +149,56 @@ class SpotifyService : Service() {
         }
     }
 
-    private fun aplicarEstado(novoTitulo: String, novoArtista: String, novoTocando: Boolean) {
-        if (novoTitulo == titulo && novoArtista == artista && novoTocando == tocando) return
+    private fun aplicarEstado(
+        novoTitulo: String,
+        novoArtista: String,
+        novoTocando: Boolean,
+        novaPosicao: Long,
+        novaDuracao: Long
+    ) {
+        val mudouBase = novoTitulo != titulo || novoArtista != artista || novoTocando != tocando
+        val mudouDuracao = Math.abs(novaDuracao - duracaoMs) > 1000L
+        val desvio = Math.abs(novaPosicao - posicaoMs)
+
         titulo = novoTitulo
         artista = novoArtista
         tocando = novoTocando
-        atualizarSessao()
-        garantirPrimeiroPlano()
+        duracaoMs = novaDuracao
+        posicaoMs = novaPosicao
+
+        if (mudouBase || mudouDuracao) {
+            atualizarSessao()
+            garantirPrimeiroPlano()
+        } else if (desvio > 3000L || !tocando) {
+            // Só reajusta a barra de progresso (não precisa refazer a notificação).
+            atualizarEstadoSessao()
+        }
     }
 
     private fun atualizarSessao() {
         val s = sessao ?: return
-        s.setMetadata(
-            MediaMetadata.Builder()
-                .putString(MediaMetadata.METADATA_KEY_TITLE, titulo.ifBlank { "Spotify" })
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, artista.ifBlank { "VLTV Play" })
-                .putString(MediaMetadata.METADATA_KEY_ALBUM, "Spotify")
-                .build()
-        )
+        val md = MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_TITLE, titulo.ifBlank { "Spotify" })
+            .putString(MediaMetadata.METADATA_KEY_ARTIST, artista.ifBlank { "VLTV Play" })
+            .putString(MediaMetadata.METADATA_KEY_ALBUM, "Spotify")
+        if (duracaoMs > 0L) md.putLong(MediaMetadata.METADATA_KEY_DURATION, duracaoMs)
+        s.setMetadata(md.build())
+        atualizarEstadoSessao()
+    }
+
+    private fun atualizarEstadoSessao() {
+        val s = sessao ?: return
+        val temBarra = duracaoMs > 0L
+        var acoes = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or
+            PlaybackState.ACTION_PLAY_PAUSE or
+            PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS
+        if (temBarra) acoes = acoes or PlaybackState.ACTION_SEEK_TO
         s.setPlaybackState(
             PlaybackState.Builder()
-                .setActions(
-                    PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or
-                        PlaybackState.ACTION_PLAY_PAUSE or
-                        PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS
-                )
+                .setActions(acoes)
                 .setState(
                     if (tocando) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
-                    PlaybackState.PLAYBACK_POSITION_UNKNOWN,
+                    if (temBarra) posicaoMs else PlaybackState.PLAYBACK_POSITION_UNKNOWN,
                     if (tocando) 1f else 0f
                 )
                 .build()

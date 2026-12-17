@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.content.MutableContextWrapper
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -64,25 +65,74 @@ object SpotifyPlayer {
     private const val INTERVALO_TELA_FECHADA_MS = 1500L
     private const val MAX_TENTATIVAS_RETOMAR = 3
 
-    // Lê o que está tocando. Usa os elementos de áudio/vídeo da página (existem nos dois modos,
-    // porque o DRM do Spotify exige um). Título e artista: tenta vários lugares.
+    // GANCHO: roda no começo de cada página do Spotify. O Spotify cria o elemento de áudio sem
+    // colocá-lo na página (e registra os botões "próxima/anterior/play" só no Android via
+    // mediaSession). Aqui a gente "escuta" essas duas coisas e guarda em window.__vltv:
+    //   els = todos os elementos de áudio/vídeo que já tocaram (mesmo escondidos)
+    //   h   = os comandos que o próprio Spotify registrou (play, pause, nexttrack, previoustrack, seekto)
+    //   meta = título/artista da música atual
+    private val JS_GANCHO = """
+        (function(){
+          if (window.__vltv) return;
+          var V = window.__vltv = { els: [], h: {}, meta: null };
+          function reg(e){
+            if (!e) return;
+            if (V.els.indexOf(e) < 0) { V.els.push(e); if (V.els.length > 30) V.els.shift(); }
+          }
+          try {
+            var P = window.HTMLMediaElement && HTMLMediaElement.prototype;
+            if (P) {
+              var opl = P.play;
+              P.play = function(){ reg(this); return opl.apply(this, arguments); };
+              var els0 = document.querySelectorAll('audio,video');
+              for (var i = 0; i < els0.length; i++) reg(els0[i]);
+            }
+          } catch (x) {}
+          try {
+            var MP = window.MediaSession && MediaSession.prototype;
+            if (MP) {
+              var oah = MP.setActionHandler;
+              MP.setActionHandler = function(a, f){ V.h[a] = f; return oah.apply(this, arguments); };
+              var d = Object.getOwnPropertyDescriptor(MP, 'metadata');
+              if (d && d.set) {
+                Object.defineProperty(MP, 'metadata', {
+                  configurable: true, enumerable: d.enumerable, get: d.get,
+                  set: function(v){ V.meta = v; return d.set.call(this, v); }
+                });
+              }
+              if (navigator.mediaSession && navigator.mediaSession.metadata) V.meta = navigator.mediaSession.metadata;
+            }
+          } catch (y) {}
+        })()
+    """.trimIndent()
+
+    // Lê o que está tocando. Junta os elementos "escondidos" capturados pelo gancho com os que
+    // estão na página. Título e artista: tenta vários lugares.
     private val JS_LER_ESTADO = """
         (function(){
           try {
-            var els = document.querySelectorAll('audio,video');
-            var tocando = false, temMidia = false, terminou = false;
-            for (var i = 0; i < els.length; i++) {
-              var e = els[i];
+            var V = window.__vltv;
+            if (!V) return '{"x":1}';
+            var lista = V.els.slice();
+            var doc = document.querySelectorAll('audio,video');
+            for (var k = 0; k < doc.length; k++) { if (lista.indexOf(doc[k]) < 0) lista.push(doc[k]); }
+            var tocando = false, temMidia = false, terminou = false, pos = 0, dur = 0;
+            for (var i = 0; i < lista.length; i++) {
+              var e = lista[i];
               if (e.currentSrc || e.src || e.srcObject || e.readyState > 0) {
                 temMidia = true;
-                if (!e.paused && !e.ended) tocando = true;
+                var ativo = !e.paused && !e.ended;
+                if (ativo) tocando = true;
                 if (e.ended) terminou = true;
+                if (isFinite(e.duration) && e.duration > 1 && (ativo || dur === 0)) {
+                  dur = e.duration * 1000; pos = e.currentTime * 1000;
+                }
               }
             }
             if (!temMidia && navigator.mediaSession) {
               tocando = navigator.mediaSession.playbackState === 'playing';
             }
-            var m = navigator.mediaSession && navigator.mediaSession.metadata;
+            var m = V.meta || (navigator.mediaSession && navigator.mediaSession.metadata);
             var t = m ? (m.title || '') : '';
             var a = m ? (m.artist || '') : '';
             if (!t) { var e1 = document.querySelector('[data-testid="context-item-info-title"]'); if (e1) t = e1.innerText; }
@@ -96,50 +146,17 @@ object SpotifyPlayer {
               }
             }
             if (!t && document.title && document.title.indexOf('Spotify') !== 0) {
-              var d = document.title.match(/^(.+?)\s*[•·]\s*(.+)$/);
-              if (d) { t = d[1]; if (!a) a = d[2]; }
+              var dd = document.title.match(/^(.+?)\s*[•·]\s*(.+)$/);
+              if (dd) { t = dd[1]; if (!a) a = dd[2]; }
             }
-            return JSON.stringify({t: t || '', a: a || '', p: tocando, m: temMidia, f: terminou});
+            return JSON.stringify({t: t || '', a: a || '', p: tocando, m: temMidia, f: terminou,
+                                   pos: Math.round(pos), dur: Math.round(dur)});
           } catch (err) { return '{}'; }
         })()
     """.trimIndent()
 
-    private val JS_TOCAR = """
-        (function(){
-          var els = document.querySelectorAll('audio,video');
-          for (var i = 0; i < els.length; i++) {
-            var e = els[i];
-            if ((e.currentSrc || e.src || e.srcObject || e.readyState > 0) && !e.ended) {
-              var p = e.play(); if (p && p.catch) p.catch(function(){});
-              return 'tocou';
-            }
-          }
-          var b = document.querySelector('[data-testid="control-button-playpause"]');
-          if (b) { b.click(); return 'clicou'; }
-          return 'nada';
-        })()
-    """.trimIndent()
-
-    private val JS_PAUSAR = """
-        (function(){
-          var els = document.querySelectorAll('audio,video');
-          var fez = false;
-          for (var i = 0; i < els.length; i++) {
-            if (!els[i].paused) { els[i].pause(); fez = true; }
-          }
-          if (!fez) {
-            var b = document.querySelector('[data-testid="control-button-playpause"]');
-            if (b) {
-              var l = (b.getAttribute('aria-label') || '').toLowerCase();
-              if (l.indexOf('paus') === 0) { b.click(); fez = true; }
-            }
-          }
-          return fez ? 'pausou' : 'nada';
-        })()
-    """.trimIndent()
-
-    // Próxima / anterior: tenta o botão do player de computador e depois qualquer botão com esse nome.
-    private fun jsPular(testId: String, regex: String) = """
+    // Clica num botão pelo nome (aria-label). Usado quando o Spotify não registrou o comando.
+    private fun jsBotao(testId: String, regex: String) = """
         (function(){
           var b = document.querySelector('[data-testid="$testId"]');
           if (!b) {
@@ -149,8 +166,86 @@ object SpotifyPlayer {
               if (rx.test((bs[i].getAttribute('aria-label') || '').toLowerCase())) { b = bs[i]; break; }
             }
           }
-          if (b) { b.click(); return 'ok'; }
+          if (b) { b.click(); return 'botao'; }
           return 'nao';
+        })()
+    """.trimIndent()
+
+    // Comando registrado pelo próprio Spotify (mediaSession): é o jeito mais confiável.
+    private fun jsComando(nome: String, fallback: String) = """
+        (function(){
+          var V = window.__vltv;
+          if (V && typeof V.h['$nome'] === 'function') {
+            try { V.h['$nome']({action: '$nome'}); return 'handler'; } catch (e) {}
+          }
+          $fallback
+        })()
+    """.trimIndent()
+
+    private val JS_TOCAR = jsComando(
+        "play",
+        """
+          var V2 = window.__vltv, els = V2 ? V2.els : [];
+          for (var i = 0; i < els.length; i++) {
+            var e = els[i];
+            if ((e.currentSrc || e.src || e.srcObject || e.readyState > 0) && !e.ended) {
+              var p = e.play(); if (p && p.catch) p.catch(function(){}); return 'tocou';
+            }
+          }
+          var bs = document.querySelectorAll('button[aria-label],[role="button"][aria-label]');
+          for (var j = 0; j < bs.length; j++) {
+            var l = (bs[j].getAttribute('aria-label') || '').toLowerCase();
+            if (/^(tocar|reproduzir|play)/.test(l)) { bs[j].click(); return 'botao'; }
+          }
+          var b = document.querySelector('[data-testid="control-button-playpause"]');
+          if (b) { b.click(); return 'clicou'; }
+          return 'nada';
+        """.trimIndent()
+    )
+
+    private val JS_PAUSAR = jsComando(
+        "pause",
+        """
+          var V2 = window.__vltv, els = V2 ? V2.els : [], fez = false;
+          for (var i = 0; i < els.length; i++) { if (!els[i].paused) { els[i].pause(); fez = true; } }
+          if (!fez) {
+            var bs = document.querySelectorAll('button[aria-label],[role="button"][aria-label]');
+            for (var j = 0; j < bs.length; j++) {
+              var l = (bs[j].getAttribute('aria-label') || '').toLowerCase();
+              if (/^(pausar|pause)/.test(l)) { bs[j].click(); fez = true; break; }
+            }
+          }
+          return fez ? 'pausou' : 'nada';
+        """.trimIndent()
+    )
+
+    private val JS_PROXIMA = jsComando(
+        "nexttrack",
+        "return " + jsBotao(
+            "control-button-skip-forward",
+            "/^(próxima|proxima|próximo|proximo|next|siguiente|avançar)/"
+        ) + ";"
+    )
+
+    private val JS_ANTERIOR = jsComando(
+        "previoustrack",
+        "return " + jsBotao(
+            "control-button-skip-back",
+            "/^(anterior|previous|faixa anterior)/"
+        ) + ";"
+    )
+
+    private fun jsBuscar(ms: Long) = """
+        (function(){
+          var V = window.__vltv, seg = $ms / 1000;
+          if (V && typeof V.h['seekto'] === 'function') {
+            try { V.h['seekto']({action: 'seekto', seekTime: seg}); return 'handler'; } catch (e) {}
+          }
+          var els = V ? V.els : [];
+          for (var i = 0; i < els.length; i++) {
+            if (!els[i].paused && isFinite(els[i].duration)) { els[i].currentTime = seg; return 'el'; }
+          }
+          return 'nada';
         })()
     """.trimIndent()
 
@@ -159,6 +254,13 @@ object SpotifyPlayer {
     private var contextoTroca: MutableContextWrapper? = null
     private var webView: WebView? = null
     private var monitorRegistrado = false
+    private var audioManager: AudioManager? = null
+
+    // Quantos players de filme/série/canal estão abertos (o áudio deles não é do Spotify).
+    private var playersAbertos = 0
+
+    // O Android confirmou música tocando enquanto a tela do Spotify estava aberta (plano B).
+    private var viuTocar = false
 
     // Vontade do usuário: "quero que esteja tocando". Só muda por ação direta dele.
     private var querTocar = false
@@ -171,6 +273,12 @@ object SpotifyPlayer {
     var tocando = false
         private set
     var modoPc = false
+        private set
+
+    /** Posição e duração da música em milissegundos (0 = não sei). Alimenta a barra de progresso. */
+    var posicaoMs = 0L
+        private set
+    var duracaoMs = 0L
         private set
 
     /** true enquanto a tela do Spotify está aparecendo (a SpotifyActivity liga e desliga). */
@@ -206,6 +314,7 @@ object SpotifyPlayer {
     fun obter(activity: Activity): WebView {
         val app = activity.application
         aplicacao = app
+        if (audioManager == null) audioManager = app.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
 
         var wv = webView
         if (wv == null) {
@@ -270,6 +379,9 @@ object SpotifyPlayer {
         artista = ""
         tocando = false
         querTocar = false
+        viuTocar = false
+        posicaoMs = 0L
+        duracaoMs = 0L
         tentativasRetomar = 0
         aplicacao?.let { SpotifyService.parar(it) }
         if (estavaTocando) aoMudarTocando?.invoke(false)
@@ -286,14 +398,18 @@ object SpotifyPlayer {
                 // Mostra o novo estado na hora; a leitura seguinte confirma.
                 definirEstado(titulo, artista, vaiTocar)
             }
-            CMD_AVANCAR -> wv.evaluateJavascript(
-                jsPular("control-button-skip-forward", "/^(próxima|proxima|próximo|proximo|next|siguiente|avançar)/"), null
-            )
-            CMD_VOLTAR -> wv.evaluateJavascript(
-                jsPular("control-button-skip-back", "/^(anterior|previous|faixa anterior|anterior)/"), null
-            )
+            CMD_AVANCAR -> wv.evaluateJavascript(JS_PROXIMA, null)
+            CMD_VOLTAR -> wv.evaluateJavascript(JS_ANTERIOR, null)
             else -> return
         }
+        handler.postDelayed({ lerEstado() }, 600L)
+        handler.postDelayed({ lerEstado() }, 1800L)
+    }
+
+    /** Arrastar a barra de progresso da notificação / tela de bloqueio. */
+    fun buscar(ms: Long) {
+        val wv = webView ?: return
+        wv.evaluateJavascript(jsBuscar(ms.coerceAtLeast(0L)), null)
         handler.postDelayed({ lerEstado() }, 600L)
     }
 
@@ -341,6 +457,21 @@ object SpotifyPlayer {
                 return esquema != "http" && esquema != "https"
             }
 
+            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                super.onPageStarted(view, url, favicon)
+                view.evaluateJavascript(JS_GANCHO, null)
+            }
+
+            override fun onPageCommitVisible(view: WebView, url: String?) {
+                super.onPageCommitVisible(view, url)
+                view.evaluateJavascript(JS_GANCHO, null)
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                super.onPageFinished(view, url)
+                view.evaluateJavascript(JS_GANCHO, null)
+            }
+
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
                 val aviso = aoReiniciar
                 pararTudo()
@@ -368,12 +499,20 @@ object SpotifyPlayer {
         s.loadWithOverviewMode = modoPc
     }
 
-    private fun definirEstado(novoTitulo: String, novoArtista: String, novoTocando: Boolean) {
+    private fun definirEstado(
+        novoTitulo: String,
+        novoArtista: String,
+        novoTocando: Boolean,
+        pos: Long = posicaoMs,
+        dur: Long = duracaoMs
+    ) {
         val mudouTocando = novoTocando != tocando
         titulo = novoTitulo
         artista = novoArtista
         tocando = novoTocando
-        SpotifyService.atualizar(titulo, artista, tocando)
+        posicaoMs = pos
+        duracaoMs = dur
+        SpotifyService.atualizar(titulo, artista, tocando, posicaoMs, duracaoMs)
         aoAtualizarEstado?.invoke(titulo, artista, tocando)
         if (mudouTocando) aoMudarTocando?.invoke(tocando)
     }
@@ -384,13 +523,33 @@ object SpotifyPlayer {
             try {
                 val texto = JSONTokener(bruto ?: "").nextValue() as? String ?: return@evaluateJavascript
                 val json = JSONObject(texto)
+
+                // Página nova ainda sem o gancho: instala e lê no próximo ciclo.
+                if (json.has("x")) {
+                    webView?.evaluateJavascript(JS_GANCHO, null)
+                    return@evaluateJavascript
+                }
+
                 val t = json.optString("t", "")
                 val a = json.optString("a", "")
-                val p = json.optBoolean("p", false)
+                var p = json.optBoolean("p", false)
                 val temMidia = json.optBoolean("m", false)
                 val terminou = json.optBoolean("f", false)
+                val pos = json.optLong("pos", 0L)
+                val dur = json.optLong("dur", 0L)
 
-                definirEstado(t, a, p)
+                // PLANO B: se a página não mostra nenhum elemento de áudio, pergunta ao Android se há
+                // música tocando. Só vale com a tela do Spotify aberta (para não confundir com outro app)
+                // e sem um filme/canal do próprio VLTV Play aberto.
+                if (!temMidia && !p) {
+                    val ativa = playersAbertos == 0 && (audioManager?.isMusicActive == true)
+                    if (ativa && telaAberta) viuTocar = true
+                    p = ativa && viuTocar
+                } else if (temMidia) {
+                    viuTocar = false
+                }
+
+                definirEstado(t, a, p, pos, dur)
 
                 if (p) {
                     tentativasRetomar = 0
@@ -441,7 +600,10 @@ object SpotifyPlayer {
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
                 // Quando abre um player de filme/série/canal, o Spotify pausa sozinho.
-                if (activity is PlayerActivity) pausarSeTocando()
+                if (activity is PlayerActivity) {
+                    playersAbertos++
+                    pausarSeTocando()
+                }
             }
 
             override fun onActivityResumed(activity: Activity) {
@@ -449,6 +611,7 @@ object SpotifyPlayer {
             }
 
             override fun onActivityDestroyed(activity: Activity) {
+                if (activity is PlayerActivity && playersAbertos > 0) playersAbertos--
                 if (activity !is SpotifyActivity) liberarSeEstiverNaTela(activity)
             }
 
