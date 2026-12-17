@@ -331,7 +331,7 @@
 
             <!-- ✅ TESTE: atalho do Spotify (uso próprio), logo abaixo do painel de atalhos.
                  Abre a SpotifyActivity. Para tirar: apague este bloco, o clique no HomeActivity.kt
-                 e o arquivo drawable-nodpi/ic_spotify.png. -->
+                 o arquivo drawable-nodpi/ic_spotify.png e os ic_spk_*.xml. -->
             <LinearLayout
                 android:id="@+id/cardSpotifyHome"
                 android:layout_width="match_parent"
@@ -353,6 +353,35 @@
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_spotify"
                     android:contentDescription="Spotify"/>
+
+                <!-- Alto-falante animado: aparece só quando o Spotify está tocando (HomeActivity liga/desliga). -->
+                <FrameLayout
+                    android:id="@+id/llSpotifyTocando"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
+                    android:layout_marginStart="12dp"
+                    android:visibility="gone"
+                    android:importantForAccessibility="no">
+
+                    <ImageView
+                        android:id="@+id/ivSpkCorpo"
+                        android:layout_width="30dp"
+                        android:layout_height="30dp"
+                        android:src="@drawable/ic_spk_corpo"/>
+
+                    <ImageView
+                        android:id="@+id/ivSpkOnda1"
+                        android:layout_width="30dp"
+                        android:layout_height="30dp"
+                        android:src="@drawable/ic_spk_onda1"/>
+
+                    <ImageView
+                        android:id="@+id/ivSpkOnda2"
+                        android:layout_width="30dp"
+                        android:layout_height="30dp"
+                        android:src="@drawable/ic_spk_onda2"/>
+
+                </FrameLayout>
 
             </LinearLayout>
 
