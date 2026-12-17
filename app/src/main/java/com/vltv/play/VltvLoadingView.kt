@@ -11,7 +11,9 @@ import android.view.Gravity
 import android.view.View
 import android.view.animation.LinearInterpolator
 import android.widget.ImageView
+import android.util.TypedValue
 import android.widget.LinearLayout
+import android.widget.TextView
 import com.bumptech.glide.Glide
 
 /**
@@ -28,6 +30,7 @@ class VltvLoadingView @JvmOverloads constructor(
     private val dp = resources.displayMetrics.density
     private val logo = ImageView(context)
     private val anel = AnelView(context)
+    private val texto = TextView(context)
     private var urlLogoAtual: String? = null
 
     init {
@@ -38,6 +41,12 @@ class VltvLoadingView @JvmOverloads constructor(
         logo.alpha = 0.95f
         addView(logo, LayoutParams((130 * dp).toInt(), (64 * dp).toInt()).apply { bottomMargin = (14 * dp).toInt() })
         addView(anel, LayoutParams((44 * dp).toInt(), (44 * dp).toInt()))
+        // "Carregando..." embaixo do anel, igual ao da LG/Samsung.
+        texto.text = "Carregando..."
+        texto.setTextColor(0xC7FFFFFF.toInt())
+        texto.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        texto.gravity = Gravity.CENTER
+        addView(texto, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT).apply { topMargin = (8 * dp).toInt() })
     }
 
     /** Mostra a logo do canal em cima do anel. url vazia/nula esconde a logo. */
@@ -62,6 +71,12 @@ class VltvLoadingView @JvmOverloads constructor(
         }
     }
 
+    /** Muda o texto embaixo do anel. Vazio esconde o texto. */
+    fun definirTexto(t: String) {
+        texto.text = t
+        texto.visibility = if (t.isEmpty()) View.GONE else View.VISIBLE
+    }
+
     /** Tamanho do anel em dp (o player pequeno de canais usa um anel menor). */
     fun definirTamanhoAnel(tamanhoDp: Int) {
         val lp = anel.layoutParams
@@ -76,7 +91,7 @@ class VltvLoadingView @JvmOverloads constructor(
         private val trilho = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeWidth = espessura
-            color = 0x29FFFFFF
+            color = 0x4DFFFFFF
         }
         private val arco = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE

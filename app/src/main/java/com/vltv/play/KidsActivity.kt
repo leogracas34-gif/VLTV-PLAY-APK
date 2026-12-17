@@ -1078,6 +1078,7 @@ class KidsActivity : AppCompatActivity() {
                                 putExtra("name", canal.name)
                                 putExtra("title", canal.name)
                                 putExtra("type", "live")
+                                putExtra("icon", canal.icon)   // logo do canal em cima do carregando
                                 putExtra("epg_channel_id", canal.epg_channel_id)
                                 // ✅ NOVO: mesma correção estendida aqui —
                                 // garante consistência de perfil também nos

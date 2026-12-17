@@ -675,11 +675,11 @@ class LiveTvActivity : AppCompatActivity() {
 
         // Logo do canal em cima do carregando (menor no player pequeno, maior em tela cheia).
         if (isExpanded) {
-            playerLoading.definirTamanhoAnel(56)
-            playerLoading.definirLogo(canal.icon, 180, 90)
+            playerLoading.definirTamanhoAnel(60)
+            playerLoading.definirLogo(canal.icon, 200, 100)
         } else {
-            playerLoading.definirTamanhoAnel(34)
-            playerLoading.definirLogo(canal.icon, 96, 48)
+            playerLoading.definirTamanhoAnel(38)
+            playerLoading.definirLogo(canal.icon, 120, 60)
         }
         playerLoading.visibility = View.VISIBLE
         tvPlayerChannelName.text = canal.name
