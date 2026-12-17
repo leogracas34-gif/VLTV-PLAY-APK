@@ -103,6 +103,44 @@ object SpotifyPlayer {
               if (navigator.mediaSession && navigator.mediaSession.metadata) V.meta = navigator.mediaSession.metadata;
             }
           } catch (y) {}
+          // TOPO IMEDIATO: assim que o Spotify troca de página (pushState), segura a rolagem em zero
+          // a cada quadro, por até 1,5 s, até o usuário encostar na tela. A nova página já nasce no topo.
+          try {
+            var travado = false, fim = 0, conts = [], quadro = 0;
+            function achar(){
+              conts = [];
+              var l = document.querySelectorAll('main,[data-overlayscrollbars-viewport],div,section');
+              for (var i = 0; i < l.length; i++) {
+                if (l[i].clientHeight > 200 && l[i].scrollHeight > l[i].clientHeight + 50) conts.push(l[i]);
+              }
+            }
+            function passo(){
+              if (!travado) return;
+              if (Date.now() > fim) { travado = false; return; }
+              if (quadro++ % 8 === 0) achar();
+              for (var i = 0; i < conts.length; i++) { if (conts[i].scrollTop > 0) conts[i].scrollTop = 0; }
+              if (window.scrollY > 0) window.scrollTo(0, 0);
+              requestAnimationFrame(passo);
+            }
+            function travar(){
+              travado = true; fim = Date.now() + 1500; quadro = 0;
+              achar();
+              for (var i = 0; i < conts.length; i++) conts[i].scrollTop = 0;
+              requestAnimationFrame(passo);
+            }
+            ['touchstart','wheel','keydown'].forEach(function(n){
+              window.addEventListener(n, function(){ travado = false; }, {passive: true, capture: true});
+            });
+            var H = window.History && History.prototype;
+            if (H) {
+              var op = H.pushState;
+              H.pushState = function(){
+                var r = op.apply(this, arguments);
+                try { travar(); } catch (e) {}
+                return r;
+              };
+            }
+          } catch (z) {}
         })()
     """.trimIndent()
 
@@ -171,9 +209,35 @@ object SpotifyPlayer {
               var dd = document.title.match(/^(.+?)\s*[•·]\s*(.+)$/);
               if (dd) { t = dd[1]; if (!a) a = dd[2]; }
             }
-            return JSON.stringify({t: t || '', a: a || '', p: tocando, m: temMidia, f: terminou,
+            var ctl = false;
+            var cand = document.querySelectorAll('[data-testid="control-button-playpause"],button[aria-label],[role="button"][aria-label]');
+            for (var z = 0; z < cand.length && !ctl; z++) {
+              var el = cand[z];
+              var isT = el.getAttribute('data-testid') === 'control-button-playpause';
+              var lab = (el.getAttribute('aria-label') || '').toLowerCase().trim();
+              if (isT || /^(pausar|pause|tocar|reproduzir|play)$/.test(lab)) {
+                var rc = el.getBoundingClientRect();
+                if (rc.width > 8 && rc.height > 8 && rc.top >= 0 && rc.bottom <= window.innerHeight + 2 &&
+                    rc.left >= 0 && rc.right <= window.innerWidth + 2) ctl = true;
+              }
+            }
+            return JSON.stringify({t: t || '', c: ctl, a: a || '', p: tocando, m: temMidia, f: terminou,
                                    pos: Math.round(pos), dur: Math.round(dur), art: art});
           } catch (err) { return '{}'; }
+        })()
+    """.trimIndent()
+
+    // Leva para o topo qualquer área rolável grande da página (a rolagem do Spotify não é a da janela).
+    private val JS_TOPO = """
+        (function(){
+          try {
+            window.scrollTo(0, 0);
+            var els = document.querySelectorAll('main,[data-overlayscrollbars-viewport],div,section');
+            for (var i = 0; i < els.length; i++) {
+              var e = els[i];
+              if (e.scrollTop > 0 && e.clientHeight > 200 && e.scrollHeight > e.clientHeight + 50) e.scrollTop = 0;
+            }
+          } catch (x) {}
         })()
     """.trimIndent()
 
@@ -303,6 +367,14 @@ object SpotifyPlayer {
         private set
     var arte = ""
         private set
+
+    /** true quando o próprio site do Spotify está mostrando botões de play/pause na tela. */
+    var controlesDoSiteVisiveis = false
+        private set
+    private var votosControles = 0
+
+    /** A SpotifyActivity escuta aqui para esconder a barra nativa quando o site já mostra os botões. */
+    var aoMudarControlesSite: ((Boolean) -> Unit)? = null
     var duracaoMs = 0L
         private set
 
@@ -414,6 +486,8 @@ object SpotifyPlayer {
         posicaoMs = 0L
         duracaoMs = 0L
         arte = ""
+        controlesDoSiteVisiveis = false
+        votosControles = 0
         tentativasRetomar = 0
         aplicacao?.let { SpotifyService.parar(it) }
         if (estavaTocando) aoMudarTocando?.invoke(false)
@@ -488,6 +562,21 @@ object SpotifyPlayer {
                 // Páginas http/https carregam aqui dentro. Qualquer outra coisa (spotify:, intent:)
                 // é bloqueada para não abrir o app do Spotify por fora.
                 return esquema != "http" && esquema != "https"
+            }
+
+            private var ultimoCaminho = ""
+
+            // O Spotify é um site que troca de página sem recarregar e mantém a rolagem da página
+            // anterior (a playlist abria lá embaixo). Ao mudar de página, volta tudo para o topo.
+            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                super.doUpdateVisitedHistory(view, url, isReload)
+                val caminho = (url ?: "").substringBefore('#').substringBefore('?')
+                if (isReload || caminho == ultimoCaminho) return
+                ultimoCaminho = caminho
+                val topo = JS_TOPO
+                view.postDelayed({ view.evaluateJavascript(topo, null) }, 250L)
+                view.postDelayed({ view.evaluateJavascript(topo, null) }, 800L)
+                view.postDelayed({ view.evaluateJavascript(topo, null) }, 1600L)
             }
 
             override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
@@ -573,6 +662,19 @@ object SpotifyPlayer {
                 val pos = json.optLong("pos", 0L)
                 val dur = json.optLong("dur", 0L)
                 val capa = json.optString("art", "")
+
+                // Esconde/mostra a barra nativa: só muda depois de 2 leituras iguais (evita piscar).
+                val ctl = json.optBoolean("c", false)
+                if (ctl != controlesDoSiteVisiveis) {
+                    votosControles++
+                    if (votosControles >= 2) {
+                        controlesDoSiteVisiveis = ctl
+                        votosControles = 0
+                        aoMudarControlesSite?.invoke(ctl)
+                    }
+                } else {
+                    votosControles = 0
+                }
 
                 // PLANO B: se a página não mostra nenhum elemento de áudio, pergunta ao Android se há
                 // música tocando. Só vale com a tela do Spotify aberta (para não confundir com outro app)

@@ -96,6 +96,10 @@ class SpotifyActivity : AppCompatActivity() {
             mostrarMusica(titulo, artista)
             mostrarIconePlay(tocando)
         }
+        // Se o próprio Spotify já mostra play/pause na tela, esconde a barra nativa (não ficam 2 players).
+        SpotifyPlayer.aoMudarControlesSite = { visiveis -> aplicarBarra(visiveis) }
+        aplicarBarra(SpotifyPlayer.controlesDoSiteVisiveis)
+
         SpotifyPlayer.aoReiniciar = {
             runOnUiThread {
                 Toast.makeText(this, "O Spotify reiniciou. Recarregando...", Toast.LENGTH_SHORT).show()
@@ -129,6 +133,12 @@ class SpotifyActivity : AppCompatActivity() {
         atualizarTextoModo()
         mostrarMusica(SpotifyPlayer.titulo, SpotifyPlayer.artista)
         mostrarIconePlay(SpotifyPlayer.tocando)
+    }
+
+    private fun aplicarBarra(controlesDoSite: Boolean) {
+        runOnUiThread {
+            findViewById<View>(R.id.barraControlesSpotify)?.visibility = if (controlesDoSite) View.GONE else View.VISIBLE
+        }
     }
 
     private fun mostrarIconePlay(tocando: Boolean) {
@@ -187,6 +197,7 @@ class SpotifyActivity : AppCompatActivity() {
     override fun onDestroy() {
         SpotifyPlayer.aoAtualizarEstado = null
         SpotifyPlayer.aoReiniciar = null
+        SpotifyPlayer.aoMudarControlesSite = null
         SpotifyPlayer.telaAberta = false
         if (::container.isInitialized) SpotifyPlayer.soltar(container) // a WebView sai da tela, mas continua viva
         super.onDestroy()
