@@ -461,6 +461,13 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
         streamId        = intent.getIntExtra("stream_id", 0)
         streamExtension = intent.getStringExtra("stream_ext") ?: "ts"
         streamType      = intent.getStringExtra("stream_type") ?: "live"
+
+        // Filme/série começando: os botões do player ficam escondidos enquanto carrega, para o carregando
+        // aparecer limpo no meio da tela. Eles voltam sozinhos ao tocar na tela ou apertar OK no controle.
+        if (streamType != "live") {
+            playerView.controllerAutoShow = false
+            playerView.hideController()
+        }
         startPositionMs = intent.getLongExtra("start_position_ms", 0L)
         nextStreamId    = intent.getIntExtra("next_stream_id", 0)
         nextChannelName = intent.getStringExtra("next_channel_name")
@@ -1209,6 +1216,7 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
                         when (state) {
                             Player.STATE_READY     -> {
                                 loading.visibility = View.GONE
+                                playerView.controllerAutoShow = true
                                 // ✅ NOVO: assim que o player fica pronto,
                                 // dispara a pré-geração das miniaturas em
                                 // segundo plano (uma vez só).
@@ -1347,6 +1355,7 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
                 when (state) {
                     Player.STATE_READY     -> {
                         loading.visibility = View.GONE
+                        playerView.controllerAutoShow = true
                         jaTocouNestaUrl = true
                         falhasMesmaExt = 0
                         tentativasSeguidas = 0
