@@ -3356,6 +3356,10 @@ class HomeActivity : AppCompatActivity() {
     }
 
     private fun setupClicks() {
+        // ✅ TESTE: atalho do Spotify (uso próprio) — só existe no layout do celular em pé.
+        binding.cardSpotifyHome?.setOnClickListener {
+            startActivity(Intent(this, SpotifyActivity::class.java))
+        }
         // TV: Downloads não aparece (só no celular)
         if (isTelevisionDevice()) {
             binding.cardDownloads.visibility = View.GONE
