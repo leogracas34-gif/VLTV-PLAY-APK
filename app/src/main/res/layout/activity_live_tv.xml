@@ -146,12 +146,11 @@
             app:use_controller="false"
             app:surface_type="texture_view"/>
 
-        <ProgressBar
+        <com.vltv.play.VltvLoadingView
             android:id="@+id/playerLoading"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:indeterminateTint="#2563EB"
             android:visibility="visible"/>
 
         <!-- Faixa inferior com nome do canal — modo MINI.
