@@ -2907,6 +2907,67 @@ class HomeActivity : AppCompatActivity() {
         else -> ""
     }
 
+    // ✅ TESTE Spotify pela VPS (mesma rota /lg/config). Chaves:
+    //   spotify_ativo: "true"/"1" liga, "false"/"0"/"off" desliga. Sem a chave = ligado.
+    //   spotify_mensagem: texto mostrado quando está desligado (ex.: "Spotify em atualização").
+    // Desligado: o botão fica apagado, o toque mostra a mensagem e qualquer música em andamento para.
+    private fun aplicarSpotifyVps(j: JSONObject) {
+        val ativoTxt = j.optString("spotify_ativo", "").trim().lowercase()
+        val ativo = ativoTxt != "false" && ativoTxt != "0" && ativoTxt != "off"
+        val mensagem = j.optString("spotify_mensagem", "").trim()
+        SpotifyPlayer.desativadoMensagem =
+            if (ativo) null else mensagem.ifBlank { "O Spotify está indisponível no momento." }
+        binding.cardSpotifyHome?.alpha = if (ativo) 1f else 0.45f
+        if (!ativo) {
+            SpotifyPlayer.pararTudo()
+            mostrarIndicadorSpotify(false)
+        }
+    }
+
+    // ✅ TESTE Spotify: alto-falante que vibra com ondas de som enquanto o Spotify está tocando.
+    private val animacoesSpotify = mutableListOf<android.animation.ObjectAnimator>()
+
+    private fun mostrarIndicadorSpotify(tocando: Boolean) {
+        val caixa = binding.llSpotifyTocando ?: return
+        if (!tocando) {
+            animacoesSpotify.forEach { it.cancel() }
+            animacoesSpotify.clear()
+            caixa.visibility = View.GONE
+            return
+        }
+        if (caixa.visibility == View.VISIBLE && animacoesSpotify.isNotEmpty()) return
+        caixa.visibility = View.VISIBLE
+        val corpo = binding.ivSpkCorpo
+        val onda1 = binding.ivSpkOnda1
+        val onda2 = binding.ivSpkOnda2
+        animacoesSpotify.forEach { it.cancel() }
+        animacoesSpotify.clear()
+
+        fun repetir(a: android.animation.ObjectAnimator, atraso: Long = 0L) {
+            a.repeatCount = android.animation.ValueAnimator.INFINITE
+            a.repeatMode = android.animation.ValueAnimator.REVERSE
+            a.startDelay = atraso
+            animacoesSpotify.add(a)
+            a.start()
+        }
+        // Corpo do alto-falante "vibrando"
+        if (corpo != null) {
+            val metade = 15f * resources.displayMetrics.density // centro de um ícone de 30dp
+            corpo.pivotX = metade
+            corpo.pivotY = metade
+            repetir(android.animation.ObjectAnimator.ofFloat(corpo, View.SCALE_X, 1f, 1.14f).setDuration(260))
+            repetir(android.animation.ObjectAnimator.ofFloat(corpo, View.SCALE_Y, 1f, 1.14f).setDuration(260))
+        }
+        // Ondas de som aparecendo e sumindo, uma depois da outra
+        if (onda1 != null) repetir(android.animation.ObjectAnimator.ofFloat(onda1, View.ALPHA, 0.15f, 1f).setDuration(420))
+        if (onda2 != null) repetir(android.animation.ObjectAnimator.ofFloat(onda2, View.ALPHA, 0.15f, 1f).setDuration(420), 210L)
+    }
+
+    private fun atualizarSpotifyNaHome() {
+        SpotifyPlayer.aoMudarTocando = { tocando -> mostrarIndicadorSpotify(tocando) }
+        mostrarIndicadorSpotify(SpotifyPlayer.tocando)
+    }
+
     private fun atualizarDestaqueDaVps() {
         val prefs = getSharedPreferences("vltv_prefs", Context.MODE_PRIVATE)
 
@@ -2938,6 +2999,7 @@ class HomeActivity : AppCompatActivity() {
     // ✅ NOVO: aplica tudo que vem da VPS de uma vez — modo dos banners, placar e destaque.
     // No modo "placar" o destaque fica escondido mesmo se estiver ligado no painel.
     private fun aplicarJsonVps(j: JSONObject) {
+        aplicarSpotifyVps(j)
         aplicarConfigBannersVps(j)
         val d = destaqueDoJson(j)
         aplicarDestaqueVps(if (bannerModo == "placar") d.copy(ativo = false) else d)
@@ -3250,6 +3312,7 @@ class HomeActivity : AppCompatActivity() {
         atualizarConfigSelos()
         iniciarVigiaDestaque()
         iniciarVigiaPlacar()
+        atualizarSpotifyNaHome()
         try {
             val prefs = getSharedPreferences("vltv_prefs", Context.MODE_PRIVATE)
             currentProfile = prefs.getString("last_profile_name", currentProfile) ?: "Padrao"
@@ -3283,6 +3346,9 @@ class HomeActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        SpotifyPlayer.aoMudarTocando = null
+        animacoesSpotify.forEach { it.cancel() }
+        animacoesSpotify.clear()
         vigiaAtualizacaoJob?.cancel()
         pararVigiaDestaque()
         pararVigiaPlacar()
@@ -3357,8 +3423,18 @@ class HomeActivity : AppCompatActivity() {
 
     private fun setupClicks() {
         // ✅ TESTE: atalho do Spotify (uso próprio) — só existe no layout do celular em pé.
+        // Se a VPS desligou o Spotify (spotify_ativo = false), mostra a mensagem do painel em vez de abrir.
         binding.cardSpotifyHome?.setOnClickListener {
-            startActivity(Intent(this, SpotifyActivity::class.java))
+            val aviso = SpotifyPlayer.desativadoMensagem
+            if (aviso != null) {
+                AlertDialog.Builder(this)
+                    .setTitle("Spotify")
+                    .setMessage(aviso)
+                    .setPositiveButton("OK", null)
+                    .show()
+            } else {
+                startActivity(Intent(this, SpotifyActivity::class.java))
+            }
         }
         // TV: Downloads não aparece (só no celular)
         if (isTelevisionDevice()) {

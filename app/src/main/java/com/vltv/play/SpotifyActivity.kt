@@ -40,6 +40,14 @@ class SpotifyActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Desligado pela VPS (ex.: "Spotify em atualização"): não abre, nem pela notificação.
+        SpotifyPlayer.desativadoMensagem?.let { aviso ->
+            Toast.makeText(this, aviso, Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
+
         setContentView(R.layout.activity_spotify)
 
         // O Android 15 desenha o app por baixo das barras do sistema (relógio, bateria, botões).
@@ -106,6 +114,7 @@ class SpotifyActivity : AppCompatActivity() {
             wv,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
+        SpotifyPlayer.prepararParaTela(wv)
         atualizarTextoModo()
         mostrarMusica(SpotifyPlayer.titulo, SpotifyPlayer.artista)
     }
@@ -125,7 +134,13 @@ class SpotifyActivity : AppCompatActivity() {
     // IMPORTANTE: de propósito NÃO pausamos a WebView aqui nem ao sair da tela.
     // A música tem que continuar com a tela bloqueada e enquanto você navega no VLTV Play.
 
+    override fun onStart() {
+        super.onStart()
+        SpotifyPlayer.telaAberta = true
+    }
+
     override fun onStop() {
+        SpotifyPlayer.telaAberta = false
         super.onStop()
         SpotifyPlayer.salvarCookies()
     }
@@ -133,8 +148,8 @@ class SpotifyActivity : AppCompatActivity() {
     override fun onDestroy() {
         SpotifyPlayer.aoAtualizarEstado = null
         SpotifyPlayer.aoReiniciar = null
-        container.removeAllViews()
-        SpotifyPlayer.soltar() // a WebView sai da tela, mas continua viva
+        SpotifyPlayer.telaAberta = false
+        if (::container.isInitialized) SpotifyPlayer.soltar(container) // a WebView sai da tela, mas continua viva
         super.onDestroy()
     }
 }
