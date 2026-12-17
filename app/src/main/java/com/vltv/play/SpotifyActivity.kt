@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -34,6 +35,7 @@ class SpotifyActivity : AppCompatActivity() {
     private lateinit var container: FrameLayout
     private lateinit var tvStatus: TextView
     private lateinit var btnModo: TextView
+    private lateinit var btnPlay: ImageView
 
     private val pedirPermissaoNotificacao =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* o serviço roda de qualquer jeito */ }
@@ -66,6 +68,12 @@ class SpotifyActivity : AppCompatActivity() {
         container = findViewById(R.id.spotifyContainer)
         tvStatus = findViewById(R.id.tvSpotifyStatus)
         btnModo = findViewById(R.id.btnSpotifyModo)
+        btnPlay = findViewById(R.id.btnSpotifyPlay)
+
+        // Controles nativos (o site do Spotify esconde os dele em telas pequenas, como a mini tela do flip).
+        findViewById<View>(R.id.btnSpotifyAnterior).setOnClickListener { SpotifyPlayer.comando(SpotifyPlayer.CMD_VOLTAR) }
+        findViewById<View>(R.id.btnSpotifyProxima).setOnClickListener { SpotifyPlayer.comando(SpotifyPlayer.CMD_AVANCAR) }
+        btnPlay.setOnClickListener { SpotifyPlayer.comando(SpotifyPlayer.CMD_PLAY_PAUSE) }
 
         findViewById<View>(R.id.btnSpotifyVoltar).setOnClickListener { finish() }
         findViewById<View>(R.id.btnSpotifySair).setOnClickListener {
@@ -84,7 +92,10 @@ class SpotifyActivity : AppCompatActivity() {
             pedirPermissaoNotificacao.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
-        SpotifyPlayer.aoAtualizarEstado = { titulo, artista, _ -> mostrarMusica(titulo, artista) }
+        SpotifyPlayer.aoAtualizarEstado = { titulo, artista, tocando ->
+            mostrarMusica(titulo, artista)
+            mostrarIconePlay(tocando)
+        }
         SpotifyPlayer.aoReiniciar = {
             runOnUiThread {
                 Toast.makeText(this, "O Spotify reiniciou. Recarregando...", Toast.LENGTH_SHORT).show()
@@ -117,6 +128,11 @@ class SpotifyActivity : AppCompatActivity() {
         SpotifyPlayer.prepararParaTela(wv)
         atualizarTextoModo()
         mostrarMusica(SpotifyPlayer.titulo, SpotifyPlayer.artista)
+        mostrarIconePlay(SpotifyPlayer.tocando)
+    }
+
+    private fun mostrarIconePlay(tocando: Boolean) {
+        btnPlay.setImageResource(if (tocando) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play)
     }
 
     private fun atualizarTextoModo() {
@@ -137,6 +153,29 @@ class SpotifyActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         SpotifyPlayer.telaAberta = true
+    }
+
+    // Dobrar/desdobrar o aparelho ou bloquear/desbloquear faz a WebView perder a imagem (tela preta).
+    // Ao voltar, recolocamos a WebView e forçamos o desenho de novo.
+    override fun onResume() {
+        super.onResume()
+        reavivarWebView()
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        reavivarWebView()
+    }
+
+    private fun reavivarWebView() {
+        if (!::container.isInitialized) return
+        val wv = SpotifyPlayer.atual() ?: return
+        if (wv.parent !== container) {
+            anexarWebView()
+        } else {
+            SpotifyPlayer.prepararParaTela(wv)
+        }
+        mostrarIconePlay(SpotifyPlayer.tocando)
     }
 
     override fun onStop() {

@@ -8,13 +8,19 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
+import java.net.HttpURLConnection
+import java.net.URL
 
 /**
  * ✅ TESTE (só para uso próprio): serviço em primeiro plano do Spotify.
@@ -53,8 +59,8 @@ class SpotifyService : Service() {
         }
 
         /** Chamado pela SpotifyActivity a cada leitura do player web. */
-        fun atualizar(titulo: String, artista: String, tocando: Boolean, posicaoMs: Long = 0L, duracaoMs: Long = 0L) {
-            instancia?.aplicarEstado(titulo, artista, tocando, posicaoMs, duracaoMs)
+        fun atualizar(titulo: String, artista: String, tocando: Boolean, posicaoMs: Long = 0L, duracaoMs: Long = 0L, arte: String = "") {
+            instancia?.aplicarEstado(titulo, artista, tocando, posicaoMs, duracaoMs, arte)
         }
     }
 
@@ -67,6 +73,9 @@ class SpotifyService : Service() {
     private var tocando = false
     private var posicaoMs = 0L
     private var duracaoMs = 0L
+    private var arteUrl = ""
+    private var capa: Bitmap? = null
+    private val principal = Handler(Looper.getMainLooper())
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -154,7 +163,8 @@ class SpotifyService : Service() {
         novoArtista: String,
         novoTocando: Boolean,
         novaPosicao: Long,
-        novaDuracao: Long
+        novaDuracao: Long,
+        novaArte: String
     ) {
         val mudouBase = novoTitulo != titulo || novoArtista != artista || novoTocando != tocando
         val mudouDuracao = Math.abs(novaDuracao - duracaoMs) > 1000L
@@ -165,6 +175,10 @@ class SpotifyService : Service() {
         tocando = novoTocando
         duracaoMs = novaDuracao
         posicaoMs = novaPosicao
+        if (novaArte != arteUrl) {
+            arteUrl = novaArte
+            baixarCapa(novaArte)
+        }
 
         if (mudouBase || mudouDuracao) {
             atualizarSessao()
@@ -175,6 +189,37 @@ class SpotifyService : Service() {
         }
     }
 
+    // Baixa a capa do álbum (fora da thread principal) e atualiza a sessão e a notificação.
+    // É ela que vira o fundo do player na tela de bloqueio e na mini tela do flip.
+    private fun baixarCapa(url: String) {
+        if (url.isBlank()) {
+            capa = null
+            return
+        }
+        Thread {
+            var bmp: Bitmap? = null
+            try {
+                val c = URL(url).openConnection() as HttpURLConnection
+                c.connectTimeout = 8000
+                c.readTimeout = 8000
+                c.inputStream.use { bmp = BitmapFactory.decodeStream(it) }
+                c.disconnect()
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+            val pronto = bmp
+            if (pronto != null) {
+                principal.post {
+                    if (url == arteUrl && instancia === this) {
+                        capa = pronto
+                        atualizarSessao()
+                        garantirPrimeiroPlano()
+                    }
+                }
+            }
+        }.start()
+    }
+
     private fun atualizarSessao() {
         val s = sessao ?: return
         val md = MediaMetadata.Builder()
@@ -182,6 +227,11 @@ class SpotifyService : Service() {
             .putString(MediaMetadata.METADATA_KEY_ARTIST, artista.ifBlank { "VLTV Play" })
             .putString(MediaMetadata.METADATA_KEY_ALBUM, "Spotify")
         if (duracaoMs > 0L) md.putLong(MediaMetadata.METADATA_KEY_DURATION, duracaoMs)
+        capa?.let {
+            md.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, it)
+            md.putBitmap(MediaMetadata.METADATA_KEY_ART, it)
+            md.putBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON, it)
+        }
         s.setMetadata(md.build())
         atualizarEstadoSessao()
     }
@@ -234,6 +284,7 @@ class SpotifyService : Service() {
             .setContentText(artista.ifBlank { "VLTV Play" })
             .setSubText("Spotify")
             .setContentIntent(abrir)
+            .apply { capa?.let { setLargeIcon(it) } }
             .setOngoing(true)
             .setShowWhen(false)
             .setVisibility(Notification.VISIBILITY_PUBLIC)

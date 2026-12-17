@@ -145,12 +145,34 @@ object SpotifyPlayer {
                 if (r) { t = r[1]; if (!a) a = r[2]; }
               }
             }
+            if (!t) {
+              var cs = document.querySelectorAll('[data-testid*="now-playing"],[data-testid*="player"],[data-testid*="playback"]');
+              for (var c = 0; c < cs.length && !t; c++) {
+                var lt = cs[c].querySelector('a[href*="/track/"],a[href*="/episode/"]');
+                if (lt && lt.innerText) {
+                  t = lt.innerText;
+                  if (!a) { var la = cs[c].querySelector('a[href*="/artist/"]'); if (la) a = la.innerText; }
+                }
+              }
+            }
+            var art = '';
+            if (m && m.artwork && m.artwork.length) {
+              var maior = m.artwork[m.artwork.length - 1];
+              art = (maior && maior.src) || '';
+            }
+            if (!art) {
+              var ims = document.querySelectorAll('[data-testid*="now-playing"] img,[data-testid*="player"] img,[data-testid*="cover-art"] img,img[src*="i.scdn.co/image"]');
+              for (var q = 0; q < ims.length && !art; q++) {
+                var sr = ims[q].currentSrc || ims[q].src || '';
+                if (sr.indexOf('http') === 0) art = sr;
+              }
+            }
             if (!t && document.title && document.title.indexOf('Spotify') !== 0) {
               var dd = document.title.match(/^(.+?)\s*[•·]\s*(.+)$/);
               if (dd) { t = dd[1]; if (!a) a = dd[2]; }
             }
             return JSON.stringify({t: t || '', a: a || '', p: tocando, m: temMidia, f: terminou,
-                                   pos: Math.round(pos), dur: Math.round(dur)});
+                                   pos: Math.round(pos), dur: Math.round(dur), art: art});
           } catch (err) { return '{}'; }
         })()
     """.trimIndent()
@@ -278,6 +300,8 @@ object SpotifyPlayer {
     /** Posição e duração da música em milissegundos (0 = não sei). Alimenta a barra de progresso. */
     var posicaoMs = 0L
         private set
+    var arte = ""
+        private set
     var duracaoMs = 0L
         private set
 
@@ -353,6 +377,12 @@ object SpotifyPlayer {
             wv.invalidate()
             wv.evaluateJavascript("window.dispatchEvent(new Event('resize'));", null)
         }, 250L)
+        // Segundo empurrão: ao desdobrar o aparelho a primeira tentativa às vezes chega cedo demais.
+        wv.postDelayed({
+            wv.visibility = View.INVISIBLE
+            wv.visibility = View.VISIBLE
+            wv.invalidate()
+        }, 700L)
     }
 
     /** A tela do Spotify fechou: se a WebView ainda estiver nela, solta (a música não para). */
@@ -382,6 +412,7 @@ object SpotifyPlayer {
         viuTocar = false
         posicaoMs = 0L
         duracaoMs = 0L
+        arte = ""
         tentativasRetomar = 0
         aplicacao?.let { SpotifyService.parar(it) }
         if (estavaTocando) aoMudarTocando?.invoke(false)
@@ -504,7 +535,8 @@ object SpotifyPlayer {
         novoArtista: String,
         novoTocando: Boolean,
         pos: Long = posicaoMs,
-        dur: Long = duracaoMs
+        dur: Long = duracaoMs,
+        capa: String = arte
     ) {
         val mudouTocando = novoTocando != tocando
         titulo = novoTitulo
@@ -512,7 +544,8 @@ object SpotifyPlayer {
         tocando = novoTocando
         posicaoMs = pos
         duracaoMs = dur
-        SpotifyService.atualizar(titulo, artista, tocando, posicaoMs, duracaoMs)
+        arte = capa
+        SpotifyService.atualizar(titulo, artista, tocando, posicaoMs, duracaoMs, arte)
         aoAtualizarEstado?.invoke(titulo, artista, tocando)
         if (mudouTocando) aoMudarTocando?.invoke(tocando)
     }
@@ -537,6 +570,7 @@ object SpotifyPlayer {
                 val terminou = json.optBoolean("f", false)
                 val pos = json.optLong("pos", 0L)
                 val dur = json.optLong("dur", 0L)
+                val capa = json.optString("art", "")
 
                 // PLANO B: se a página não mostra nenhum elemento de áudio, pergunta ao Android se há
                 // música tocando. Só vale com a tela do Spotify aberta (para não confundir com outro app)
@@ -549,7 +583,7 @@ object SpotifyPlayer {
                     viuTocar = false
                 }
 
-                definirEstado(t, a, p, pos, dur)
+                definirEstado(t, a, p, pos, dur, capa)
 
                 if (p) {
                     tentativasRetomar = 0
