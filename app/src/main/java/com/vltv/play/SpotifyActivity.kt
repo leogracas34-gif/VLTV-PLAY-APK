@@ -22,6 +22,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.lang.ref.WeakReference
@@ -34,6 +36,8 @@ import java.lang.ref.WeakReference
  *   guarda nem lê a senha; só o cookie de sessão fica na WebView, como num navegador.
  * - O som continua com a tela bloqueada: a WebView nunca é pausada aqui e o SpotifyService mantém o
  *   app vivo e mostra a notificação de mídia (nome do app, "Spotify" e os botões).
+ * - Dois modos de visual (botão no topo): "celular" (padrão, igual ao site do Spotify no navegador do
+ *   celular) e "PC" (site de computador, com zoom). A escolha fica salva.
  * - Os botões da notificação clicam nos botões do player web (data-testid do Spotify). Se o Spotify
  *   mudar o site, esses seletores podem parar de funcionar.
  * - Botão voltar: volta nas páginas; sem histórico, manda o app pro fundo SEM parar a música.
@@ -48,11 +52,18 @@ class SpotifyActivity : AppCompatActivity() {
 
         private const val URL_INICIAL = "https://open.spotify.com"
 
-        // Spotify só libera o player web para navegador de computador; com o user agent de celular
-        // ele manda abrir o app. Por isso a WebView se identifica como Chrome de desktop.
+        // Modo celular: se identifica como Chrome de celular (sem o "; wv" que denuncia WebView).
+        private const val USER_AGENT_CELULAR =
+            "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) " +
+                "Chrome/139.0.0.0 Mobile Safari/537.36"
+
+        // Modo PC: se identifica como Chrome de computador (site grande, com zoom).
         private const val USER_AGENT_DESKTOP =
             "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " +
                 "Chrome/139.0.0.0 Safari/537.36"
+
+        private const val PREFS = "vltv_spotify"
+        private const val PREF_MODO_PC = "modo_pc"
 
         private const val INTERVALO_LEITURA_MS = 1500L
 
@@ -95,6 +106,8 @@ class SpotifyActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private lateinit var tvStatus: TextView
+    private lateinit var btnModo: TextView
+    private var modoPc = false
     private val handler = Handler(Looper.getMainLooper())
 
     private val leitor = object : Runnable {
@@ -112,9 +125,31 @@ class SpotifyActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_spotify)
 
+        // O Android 15 desenha o app por baixo das barras do sistema (relógio, bateria, botões).
+        // Aqui empurramos a tela para dentro da área livre; o teclado também entra na conta,
+        // para a caixa de login não ficar escondida atrás dele.
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.spotifyRoot)) { v, insets ->
+            val area = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or
+                    WindowInsetsCompat.Type.displayCutout() or
+                    WindowInsetsCompat.Type.ime()
+            )
+            v.setPadding(area.left, area.top, area.right, area.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
+
         webView = findViewById(R.id.spotifyWebView)
         tvStatus = findViewById(R.id.tvSpotifyStatus)
+        btnModo = findViewById(R.id.btnSpotifyModo)
         findViewById<View>(R.id.btnSpotifySair).setOnClickListener { pararESair() }
+
+        modoPc = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(PREF_MODO_PC, false)
+        btnModo.setOnClickListener {
+            modoPc = !modoPc
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(PREF_MODO_PC, modoPc).apply()
+            aplicarModo()
+            webView.loadUrl(URL_INICIAL)
+        }
 
         atual = WeakReference(this)
 
@@ -156,12 +191,10 @@ class SpotifyActivity : AppCompatActivity() {
         s.domStorageEnabled = true
         s.databaseEnabled = true
         s.mediaPlaybackRequiresUserGesture = false
-        s.userAgentString = USER_AGENT_DESKTOP
-        s.useWideViewPort = true
-        s.loadWithOverviewMode = true
         s.setSupportZoom(true)
         s.builtInZoomControls = true
         s.displayZoomControls = false
+        aplicarModo()
 
         val cookies = CookieManager.getInstance()
         cookies.setAcceptCookie(true)
@@ -192,6 +225,15 @@ class SpotifyActivity : AppCompatActivity() {
                 }
             }
         }
+    }
+
+    /** Liga o visual de celular (padrão) ou de PC: muda o user agent e como a página usa a largura. */
+    private fun aplicarModo() {
+        val s = webView.settings
+        s.userAgentString = if (modoPc) USER_AGENT_DESKTOP else USER_AGENT_CELULAR
+        s.useWideViewPort = modoPc
+        s.loadWithOverviewMode = modoPc
+        btnModo.text = if (modoPc) "Modo: PC" else "Modo: celular"
     }
 
     private fun lerEstadoDoPlayer() {
