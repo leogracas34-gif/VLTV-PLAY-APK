@@ -22,6 +22,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- ✅ TESTE Spotify: som em segundo plano com a tela bloqueada -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
     <application
         android:name=".VLTVApplication"
         android:allowBackup="true"
@@ -150,6 +154,30 @@
                 <action android:name="androidx.media3.exoplayer.downloadService.action.RESTART" />
             </intent-filter>
         </service>
+
+        <!-- ✅ TESTE (só para uso próprio): Spotify dentro do app. Tem um ícone próprio na tela
+             inicial ("Spotify (teste)") e roda numa tarefa separada, sem passar pela Splash/Login.
+             Para tirar: apague esta Activity, o serviço abaixo e os arquivos SpotifyActivity.kt,
+             SpotifyService.kt e activity_spotify.xml. -->
+        <activity
+            android:name=".SpotifyActivity"
+            android:label="Spotify (teste)"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.vltv.play.spotify"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation|uiMode"
+            android:screenOrientation="unspecified"
+            android:theme="@style/Theme.VLTVPlay">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name=".SpotifyService"
+            android:foregroundServiceType="mediaPlayback"
+            android:exported="false" />
 
     </application>
 
