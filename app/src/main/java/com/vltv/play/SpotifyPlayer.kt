@@ -173,36 +173,78 @@ object SpotifyPlayer {
             var m = V.meta || (navigator.mediaSession && navigator.mediaSession.metadata);
             var t = m ? (m.title || '') : '';
             var a = m ? (m.artist || '') : '';
-            if (!t) { var e1 = document.querySelector('[data-testid="context-item-info-title"]'); if (e1) t = e1.innerText; }
-            if (!a) { var e2 = document.querySelector('[data-testid="context-item-info-artist"]'); if (e2) a = e2.innerText; }
-            if (!t) {
-              var np = document.querySelector('[data-testid="now-playing-widget"]');
-              if (np) {
-                var lb = np.getAttribute('aria-label') || '';
-                var r = lb.match(/:\s*(.+?)\s+(?:de|by|por)\s+(.+)$/i);
-                if (r) { t = r[1]; if (!a) a = r[2]; }
-              }
-            }
-            if (!t) {
-              var cs = document.querySelectorAll('[data-testid*="now-playing"],[data-testid*="player"],[data-testid*="playback"]');
-              for (var c = 0; c < cs.length && !t; c++) {
-                var lt = cs[c].querySelector('a[href*="/track/"],a[href*="/episode/"]');
-                if (lt && lt.innerText) {
-                  t = lt.innerText;
-                  if (!a) { var la = cs[c].querySelector('a[href*="/artist/"]'); if (la) a = la.innerText; }
-                }
-              }
-            }
             var art = '';
             if (m && m.artwork && m.artwork.length) {
               var maior = m.artwork[m.artwork.length - 1];
               art = (maior && maior.src) || '';
             }
-            if (!art) {
-              var ims = document.querySelectorAll('[data-testid*="now-playing"] img,[data-testid*="player"] img,[data-testid*="cover-art"] img,img[src*="i.scdn.co/image"]');
-              for (var q = 0; q < ims.length && !art; q++) {
-                var sr = ims[q].currentSrc || ims[q].src || '';
-                if (sr.indexOf('http') === 0) art = sr;
+            if (!t) { var e1 = document.querySelector('[data-testid="context-item-info-title"]'); if (e1) t = e1.innerText; }
+            if (!a) { var e2 = document.querySelector('[data-testid="context-item-info-artist"]'); if (e2) a = e2.innerText; }
+
+            // Plano B para título, artista e capa: parte do botão play/pause (que é sempre o do player)
+            // e sobe até achar o bloco do player (mini player ou player expandido). Dentro dele, o título é
+            // o texto de maior fonte, o artista é o texto seguinte e a capa é a maior imagem.
+            if (!t || !art) {
+              var cand0 = document.querySelectorAll('[data-testid="control-button-playpause"],button[aria-label],[role="button"][aria-label]');
+              var ancora = null, qualquer = null;
+              for (var c0 = 0; c0 < cand0.length && !ancora; c0++) {
+                var b0 = cand0[c0];
+                var isT0 = b0.getAttribute('data-testid') === 'control-button-playpause';
+                var lab0 = (b0.getAttribute('aria-label') || '').toLowerCase().trim();
+                if (isT0 || /^(pausar|pause|tocar|reproduzir|play)$/.test(lab0)) {
+                  var r0 = b0.getBoundingClientRect();
+                  if (r0.width > 8 && r0.height > 8) {
+                    if (!qualquer) qualquer = b0;
+                    if (r0.top >= 0 && r0.bottom <= window.innerHeight + 2) ancora = b0;
+                  }
+                }
+              }
+              ancora = ancora || qualquer;
+              if (ancora) {
+                var proprio = function(n){
+                  var s = '';
+                  for (var q = 0; q < n.childNodes.length; q++) { if (n.childNodes[q].nodeType === 3) s += n.childNodes[q].nodeValue; }
+                  return s.replace(/\s+/g, ' ').trim();
+                };
+                var textos = function(box){
+                  var out = [], todos = box.querySelectorAll('*');
+                  for (var q = 0; q < todos.length; q++) {
+                    var n = todos[q];
+                    if (n.tagName === 'SCRIPT' || n.tagName === 'STYLE') continue;
+                    var tx = proprio(n);
+                    if (tx && tx.length <= 120 && !/^-?\d{1,2}:\d{2}$/.test(tx)) out.push({el: n, tx: tx});
+                  }
+                  return out;
+                };
+                var box = ancora, bloco = null;
+                for (var up = 0; up < 12 && box; up++) {
+                  box = box.parentElement;
+                  if (!box) break;
+                  if (box.querySelectorAll('img').length > 0 && textos(box).length >= 2) { bloco = box; break; }
+                }
+                if (bloco) {
+                  if (!t) {
+                    var tl = textos(bloco), melhorT = -1, tam = 0;
+                    for (var k = 0; k < tl.length; k++) {
+                      var fs = parseFloat(getComputedStyle(tl[k].el).fontSize) || 0;
+                      if (fs > tam + 0.5) { tam = fs; melhorT = k; }
+                    }
+                    if (melhorT >= 0) {
+                      t = tl[melhorT].tx;
+                      for (var k2 = melhorT + 1; k2 < tl.length; k2++) {
+                        if (tl[k2].tx !== t && tl[k2].tx.length > 1) { if (!a) a = tl[k2].tx; break; }
+                      }
+                    }
+                  }
+                  if (!art) {
+                    var ims = bloco.querySelectorAll('img'), area = 0;
+                    for (var q2 = 0; q2 < ims.length; q2++) {
+                      var sr = ims[q2].currentSrc || ims[q2].src || '';
+                      var rr = ims[q2].getBoundingClientRect();
+                      if (sr.indexOf('http') === 0 && rr.width * rr.height > area) { area = rr.width * rr.height; art = sr; }
+                    }
+                  }
+                }
               }
             }
             if (!t && document.title && document.title.indexOf('Spotify') !== 0) {
@@ -687,7 +729,14 @@ object SpotifyPlayer {
                     viuTocar = false
                 }
 
-                definirEstado(t, a, p, pos, dur, capa)
+                // Se uma leitura não achou o título/capa (a página estava mudando), mantém os da música atual.
+                val manter = p && titulo.isNotBlank()
+                definirEstado(
+                    if (t.isBlank() && manter) titulo else t,
+                    if (a.isBlank() && manter) artista else a,
+                    p, pos, dur,
+                    if (capa.isBlank() && manter) arte else capa
+                )
 
                 if (p) {
                     tentativasRetomar = 0
