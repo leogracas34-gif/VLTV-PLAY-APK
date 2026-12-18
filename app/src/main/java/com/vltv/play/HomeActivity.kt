@@ -2910,14 +2910,15 @@ class HomeActivity : AppCompatActivity() {
     // ✅ TESTE Spotify pela VPS (mesma rota /lg/config). Chaves:
     //   spotify_ativo: "true"/"1" liga, "false"/"0"/"off" desliga. Sem a chave = ligado.
     //   spotify_mensagem: texto mostrado quando está desligado (ex.: "Spotify em atualização").
-    // Desligado: o botão fica apagado, o toque mostra a mensagem e qualquer música em andamento para.
+    // Desligado: o botão some da Home e qualquer música em andamento para.
     private fun aplicarSpotifyVps(j: JSONObject) {
         val ativoTxt = j.optString("spotify_ativo", "").trim().lowercase()
         val ativo = ativoTxt != "false" && ativoTxt != "0" && ativoTxt != "off"
         val mensagem = j.optString("spotify_mensagem", "").trim()
         SpotifyPlayer.desativadoMensagem =
             if (ativo) null else mensagem.ifBlank { "O Spotify está indisponível no momento." }
-        binding.cardSpotifyHome?.alpha = if (ativo) 1f else 0.45f
+        // Desligado pela VPS: o botão some e a Home sobe para ocupar o espaço (igual ao destaque).
+        binding.cardSpotifyHome?.visibility = if (ativo) View.VISIBLE else View.GONE
         if (!ativo) {
             SpotifyPlayer.pararTudo()
             mostrarIndicadorSpotify(false)
