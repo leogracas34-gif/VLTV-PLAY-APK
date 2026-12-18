@@ -186,20 +186,18 @@ object SpotifyPlayer {
             // o texto de maior fonte, o artista é o texto seguinte e a capa é a maior imagem.
             if (!t || !art) {
               var cand0 = document.querySelectorAll('[data-testid="control-button-playpause"],button[aria-label],[role="button"][aria-label]');
-              var ancora = null, qualquer = null;
-              for (var c0 = 0; c0 < cand0.length && !ancora; c0++) {
+              var ancora = null, maisBaixo = -1;
+              for (var c0 = 0; c0 < cand0.length; c0++) {
                 var b0 = cand0[c0];
                 var isT0 = b0.getAttribute('data-testid') === 'control-button-playpause';
                 var lab0 = (b0.getAttribute('aria-label') || '').toLowerCase().trim();
                 if (isT0 || /^(pausar|pause|tocar|reproduzir|play)$/.test(lab0)) {
                   var r0 = b0.getBoundingClientRect();
-                  if (r0.width > 8 && r0.height > 8) {
-                    if (!qualquer) qualquer = b0;
-                    if (r0.top >= 0 && r0.bottom <= window.innerHeight + 2) ancora = b0;
-                  }
+                  // O player fica na metade de baixo da tela; botões "play" de cartões ficam mais acima.
+                  if (r0.width > 8 && r0.height > 8 && r0.bottom <= window.innerHeight + 2 &&
+                      r0.top >= window.innerHeight * 0.5 && r0.top > maisBaixo) { maisBaixo = r0.top; ancora = b0; }
                 }
               }
-              ancora = ancora || qualquer;
               if (ancora) {
                 var proprio = function(n){
                   var s = '';
@@ -259,7 +257,7 @@ object SpotifyPlayer {
               var lab = (el.getAttribute('aria-label') || '').toLowerCase().trim();
               if (isT || /^(pausar|pause|tocar|reproduzir|play)$/.test(lab)) {
                 var rc = el.getBoundingClientRect();
-                if (rc.width > 8 && rc.height > 8 && rc.top >= 0 && rc.bottom <= window.innerHeight + 2 &&
+                if (rc.width > 8 && rc.height > 8 && rc.top >= window.innerHeight * 0.5 && rc.bottom <= window.innerHeight + 2 &&
                     rc.left >= 0 && rc.right <= window.innerWidth + 2) ctl = true;
               }
             }
@@ -282,6 +280,38 @@ object SpotifyPlayer {
           } catch (x) {}
         })()
     """.trimIndent()
+
+    // Se o player expandido do Spotify está aberto (botão play grande embaixo), clica na setinha de
+    // recolher (canto superior esquerdo) e devolve "fechou". Senão devolve "nao".
+    private val JS_FECHAR_PLAYER = """
+        (function(){
+          try {
+            var H = window.innerHeight, W = window.innerWidth, grande = false;
+            var bs = document.querySelectorAll('[data-testid="control-button-playpause"],button[aria-label],[role="button"][aria-label]');
+            for (var i = 0; i < bs.length; i++) {
+              var lab = (bs[i].getAttribute('aria-label') || '').toLowerCase().trim();
+              if (bs[i].getAttribute('data-testid') === 'control-button-playpause' || /^(pausar|pause|tocar|reproduzir|play)$/.test(lab)) {
+                var r = bs[i].getBoundingClientRect();
+                if (r.width >= 100 && r.height >= 100 && r.top >= H * 0.5 && r.bottom <= H + 2) { grande = true; break; }
+              }
+            }
+            if (!grande) return 'nao';
+            var cs = document.querySelectorAll('button,[role="button"]');
+            for (var j = 0; j < cs.length; j++) {
+              var q = cs[j].getBoundingClientRect();
+              if (q.width > 8 && q.top >= 0 && q.top < H * 0.2 && q.left < W * 0.25) { cs[j].click(); return 'fechou'; }
+            }
+          } catch (e) {}
+          return 'nao';
+        })()
+    """.trimIndent()
+
+    /** Voltar: se o player expandido está aberto, recolhe ele (callback true); senão callback false. */
+    fun recolherPlayerExpandido(aoTerminar: (Boolean) -> Unit) {
+        val wv = webView
+        if (wv == null) { aoTerminar(false); return }
+        wv.evaluateJavascript(JS_FECHAR_PLAYER) { r -> aoTerminar((r ?: "").contains("fechou")) }
+    }
 
     // Clica num botão pelo nome (aria-label). Usado quando o Spotify não registrou o comando.
     private fun jsBotao(testId: String, regex: String) = """
