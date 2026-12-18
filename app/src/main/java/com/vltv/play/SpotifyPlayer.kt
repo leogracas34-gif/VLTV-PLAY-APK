@@ -181,86 +181,93 @@ object SpotifyPlayer {
             if (!t) { var e1 = document.querySelector('[data-testid="context-item-info-title"]'); if (e1) t = e1.innerText; }
             if (!a) { var e2 = document.querySelector('[data-testid="context-item-info-artist"]'); if (e2) a = e2.innerText; }
 
-            // Plano B para título, artista e capa: parte do botão play/pause (que é sempre o do player)
-            // e sobe até achar o bloco do player (mini player ou player expandido). Dentro dele, o título é
-            // o texto de maior fonte, o artista é o texto seguinte e a capa é a maior imagem.
-            if (!t || !art) {
-              var cand0 = document.querySelectorAll('[data-testid="control-button-playpause"],button[aria-label],[role="button"][aria-label]');
-              var ancora = null, maisBaixo = -1;
-              for (var c0 = 0; c0 < cand0.length; c0++) {
-                var b0 = cand0[c0];
-                var isT0 = b0.getAttribute('data-testid') === 'control-button-playpause';
-                var lab0 = (b0.getAttribute('aria-label') || '').toLowerCase().trim();
-                if (isT0 || /^(pausar|pause|tocar|reproduzir|play)$/.test(lab0)) {
-                  var r0 = b0.getBoundingClientRect();
-                  // O player fica na metade de baixo da tela; botões "play" de cartões ficam mais acima.
-                  if (r0.width > 8 && r0.height > 8 && r0.bottom <= window.innerHeight + 2 &&
-                      r0.top >= window.innerHeight * 0.5 && r0.top > maisBaixo) { maisBaixo = r0.top; ancora = b0; }
+            // Plano B: acha o player do próprio Spotify pela POSIÇÃO na tela, sem depender de nomes:
+            //  - mini player: bloco fixo na metade de baixo, baixo, com imagem, 2+ textos e botões;
+            //  - player expandido: sobe a partir do botão play grande (100px+).
+            // Dentro dele: título = texto de maior fonte, artista = texto seguinte, capa = maior imagem.
+            var H = window.innerHeight, W = window.innerWidth;
+            var proprio = function(n){
+              var s = '';
+              for (var q = 0; q < n.childNodes.length; q++) { if (n.childNodes[q].nodeType === 3) s += n.childNodes[q].nodeValue; }
+              return s.replace(/\s+/g, ' ').trim();
+            };
+            var textos = function(box){
+              var out = [], todos = box.querySelectorAll('*');
+              for (var q = 0; q < todos.length; q++) {
+                var n = todos[q];
+                if (n.tagName === 'SCRIPT' || n.tagName === 'STYLE') continue;
+                var tx = proprio(n);
+                if (tx && tx.length <= 120 && !/^-?\d{1,2}:\d{2}$/.test(tx)) out.push({el: n, tx: tx});
+              }
+              return out;
+            };
+            var bloco = null;
+            try {
+              var imgs0 = document.querySelectorAll('img'), melhorBottom = -1;
+              for (var i0 = 0; i0 < imgs0.length; i0++) {
+                var ri = imgs0[i0].getBoundingClientRect();
+                if (ri.width < 20 || ri.height < 20 || ri.top < 0 || ri.bottom > H + 2) continue;
+                var el0 = imgs0[i0];
+                for (var up0 = 0; up0 < 9; up0++) {
+                  el0 = el0.parentElement;
+                  if (!el0) break;
+                  var cs0 = getComputedStyle(el0);
+                  if (cs0.position === 'fixed' || cs0.position === 'sticky') {
+                    var rr = el0.getBoundingClientRect();
+                    if (rr.top >= H * 0.55 && rr.height <= H * 0.25 && rr.bottom <= H + 2 &&
+                        el0.querySelector('button,[role="button"]') && textos(el0).length >= 2 && rr.bottom > melhorBottom) {
+                      melhorBottom = rr.bottom; bloco = el0;
+                    }
+                    break;
+                  }
                 }
               }
-              if (ancora) {
-                var proprio = function(n){
-                  var s = '';
-                  for (var q = 0; q < n.childNodes.length; q++) { if (n.childNodes[q].nodeType === 3) s += n.childNodes[q].nodeValue; }
-                  return s.replace(/\s+/g, ' ').trim();
-                };
-                var textos = function(box){
-                  var out = [], todos = box.querySelectorAll('*');
-                  for (var q = 0; q < todos.length; q++) {
-                    var n = todos[q];
-                    if (n.tagName === 'SCRIPT' || n.tagName === 'STYLE') continue;
-                    var tx = proprio(n);
-                    if (tx && tx.length <= 120 && !/^-?\d{1,2}:\d{2}$/.test(tx)) out.push({el: n, tx: tx});
-                  }
-                  return out;
-                };
-                var box = ancora, bloco = null;
-                for (var up = 0; up < 12 && box; up++) {
-                  box = box.parentElement;
-                  if (!box) break;
-                  if (box.querySelectorAll('img').length > 0 && textos(box).length >= 2) { bloco = box; break; }
-                }
-                if (bloco) {
-                  if (!t) {
-                    var tl = textos(bloco), melhorT = -1, tam = 0;
-                    for (var k = 0; k < tl.length; k++) {
-                      var fs = parseFloat(getComputedStyle(tl[k].el).fontSize) || 0;
-                      if (fs > tam + 0.5) { tam = fs; melhorT = k; }
-                    }
-                    if (melhorT >= 0) {
-                      t = tl[melhorT].tx;
-                      for (var k2 = melhorT + 1; k2 < tl.length; k2++) {
-                        if (tl[k2].tx !== t && tl[k2].tx.length > 1) { if (!a) a = tl[k2].tx; break; }
+            } catch (x1) {}
+            if (!bloco) {
+              try {
+                var cand0 = document.querySelectorAll('[data-testid="control-button-playpause"],button[aria-label],[role="button"][aria-label]');
+                for (var c0 = 0; c0 < cand0.length && !bloco; c0++) {
+                  var b0 = cand0[c0];
+                  var lab0 = (b0.getAttribute('aria-label') || '').toLowerCase().trim();
+                  if (b0.getAttribute('data-testid') === 'control-button-playpause' || /^(pausar|pause|tocar|reproduzir|play)$/.test(lab0)) {
+                    var r0 = b0.getBoundingClientRect();
+                    if (r0.width >= 100 && r0.height >= 100 && r0.top >= H * 0.5 && r0.bottom <= H + 2) {
+                      var box = b0;
+                      for (var up = 0; up < 12 && box; up++) {
+                        box = box.parentElement;
+                        if (!box) break;
+                        if (box.querySelectorAll('img').length > 0 && textos(box).length >= 2) { bloco = box; break; }
                       }
                     }
                   }
-                  if (!art) {
-                    var ims = bloco.querySelectorAll('img'), area = 0;
-                    for (var q2 = 0; q2 < ims.length; q2++) {
-                      var sr = ims[q2].currentSrc || ims[q2].src || '';
-                      var rr = ims[q2].getBoundingClientRect();
-                      if (sr.indexOf('http') === 0 && rr.width * rr.height > area) { area = rr.width * rr.height; art = sr; }
-                    }
+                }
+              } catch (x2) {}
+            }
+            if (bloco) {
+              if (!t) {
+                var tl = textos(bloco), melhorT = -1, tam = 0;
+                for (var k = 0; k < tl.length; k++) {
+                  var fs = parseFloat(getComputedStyle(tl[k].el).fontSize) || 0;
+                  if (fs > tam + 0.5) { tam = fs; melhorT = k; }
+                }
+                if (melhorT >= 0) {
+                  t = tl[melhorT].tx;
+                  for (var k2 = melhorT + 1; k2 < tl.length; k2++) {
+                    if (tl[k2].tx !== t && tl[k2].tx.length > 1) { if (!a) a = tl[k2].tx; break; }
                   }
                 }
               }
-            }
-            if (!t && document.title && document.title.indexOf('Spotify') !== 0) {
-              var dd = document.title.match(/^(.+?)\s*[•·]\s*(.+)$/);
-              if (dd) { t = dd[1]; if (!a) a = dd[2]; }
-            }
-            var ctl = false;
-            var cand = document.querySelectorAll('[data-testid="control-button-playpause"],button[aria-label],[role="button"][aria-label]');
-            for (var z = 0; z < cand.length && !ctl; z++) {
-              var el = cand[z];
-              var isT = el.getAttribute('data-testid') === 'control-button-playpause';
-              var lab = (el.getAttribute('aria-label') || '').toLowerCase().trim();
-              if (isT || /^(pausar|pause|tocar|reproduzir|play)$/.test(lab)) {
-                var rc = el.getBoundingClientRect();
-                if (rc.width > 8 && rc.height > 8 && rc.top >= window.innerHeight * 0.5 && rc.bottom <= window.innerHeight + 2 &&
-                    rc.left >= 0 && rc.right <= window.innerWidth + 2) ctl = true;
+              if (!art) {
+                var ims = bloco.querySelectorAll('img'), area = 0;
+                for (var q2 = 0; q2 < ims.length; q2++) {
+                  var sr = ims[q2].currentSrc || ims[q2].src || '';
+                  var rr2 = ims[q2].getBoundingClientRect();
+                  if (sr.indexOf('http') === 0 && rr2.width * rr2.height > area) { area = rr2.width * rr2.height; art = sr; }
+                }
               }
             }
+            // O site está mostrando os controles dele quando o mini player ou o player expandido aparece.
+            var ctl = !!bloco;
             return JSON.stringify({t: t || '', c: ctl, a: a || '', p: tocando, m: temMidia, f: terminou,
                                    pos: Math.round(pos), dur: Math.round(dur), art: art});
           } catch (err) { return '{}'; }
