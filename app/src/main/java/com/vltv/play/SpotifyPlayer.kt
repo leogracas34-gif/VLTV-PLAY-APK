@@ -46,7 +46,7 @@ object SpotifyPlayer {
     const val CMD_AVANCAR = "next"
     const val CMD_VOLTAR = "prev"
 
-    private const val URL_INICIAL = "https://open.spotify.com"
+    private const val URL_INICIAL = "https://music.youtube.com"
 
     // Modo celular: se identifica como Chrome de celular (sem o "; wv" que denuncia WebView).
     private const val USER_AGENT_CELULAR =
