@@ -76,6 +76,16 @@ class SpotifyActivity : AppCompatActivity() {
         btnPlay.setOnClickListener { SpotifyPlayer.comando(SpotifyPlayer.CMD_PLAY_PAUSE) }
 
         findViewById<View>(R.id.btnSpotifyVoltar).setOnClickListener { finish() }
+
+        // Segurar o dedo no título do topo mostra o diagnóstico (últimos comandos recebidos).
+        tvStatus.setOnLongClickListener {
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("Diagnóstico")
+                .setMessage(SpotifyPlayer.diagnostico())
+                .setPositiveButton("Fechar", null)
+                .show()
+            true
+        }
         findViewById<View>(R.id.btnSpotifySair).setOnClickListener {
             SpotifyPlayer.pararTudo()
             finish()
@@ -126,7 +136,7 @@ class SpotifyActivity : AppCompatActivity() {
             wv,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
-        SpotifyPlayer.prepararParaTela(wv)
+        SpotifyPlayer.prepararParaTela(wv, true)
         atualizarTextoModo()
         mostrarMusica(SpotifyPlayer.titulo, SpotifyPlayer.artista)
         mostrarIconePlay(SpotifyPlayer.tocando)
@@ -159,7 +169,8 @@ class SpotifyActivity : AppCompatActivity() {
 
     private fun aplicarBarra(controlesDoSite: Boolean) {
         runOnUiThread {
-            findViewById<View>(R.id.barraControlesSpotify)?.visibility = if (controlesDoSite) View.GONE else View.VISIBLE
+            // A barra nativa fica sempre escondida (os botões são os do site, da notificação e da tela de bloqueio).
+            findViewById<View>(R.id.barraControlesSpotify)?.visibility = View.GONE
         }
     }
 
@@ -196,16 +207,16 @@ class SpotifyActivity : AppCompatActivity() {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        reavivarWebView()
+        reavivarWebView(true)
     }
 
-    private fun reavivarWebView() {
+    private fun reavivarWebView(redesenhar: Boolean = false) {
         if (!::container.isInitialized) return
         val wv = SpotifyPlayer.atual() ?: return
         if (wv.parent !== container) {
             anexarWebView()
         } else {
-            SpotifyPlayer.prepararParaTela(wv)
+            SpotifyPlayer.prepararParaTela(wv, redesenhar)
         }
         mostrarIconePlay(SpotifyPlayer.tocando)
     }

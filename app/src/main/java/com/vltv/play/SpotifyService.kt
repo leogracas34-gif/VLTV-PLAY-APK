@@ -86,12 +86,15 @@ class SpotifyService : Service() {
 
         sessao = MediaSession(this, "VltvSpotify").apply {
             setCallback(object : MediaSession.Callback() {
-                override fun onPlay() { if (!tocando) SpotifyPlayer.comando(SpotifyPlayer.CMD_PLAY_PAUSE) }
-                override fun onPause() { if (tocando) SpotifyPlayer.comando(SpotifyPlayer.CMD_PLAY_PAUSE) }
-                override fun onSkipToNext() { SpotifyPlayer.comando(SpotifyPlayer.CMD_AVANCAR) }
-                override fun onSkipToPrevious() { SpotifyPlayer.comando(SpotifyPlayer.CMD_VOLTAR) }
+                override fun onPlay() { SpotifyPlayer.log("sessão: onPlay"); if (!tocando) SpotifyPlayer.comando(SpotifyPlayer.CMD_PLAY_PAUSE) }
+                override fun onPause() { SpotifyPlayer.log("sessão: onPause"); if (tocando) SpotifyPlayer.comando(SpotifyPlayer.CMD_PLAY_PAUSE) }
+                override fun onSkipToNext() { SpotifyPlayer.log("sessão: onSkipToNext"); SpotifyPlayer.comando(SpotifyPlayer.CMD_AVANCAR) }
+                override fun onSkipToPrevious() { SpotifyPlayer.log("sessão: onSkipToPrevious"); SpotifyPlayer.comando(SpotifyPlayer.CMD_VOLTAR) }
                 override fun onSeekTo(pos: Long) { SpotifyPlayer.buscar(pos) }
             })
+            // Alguns aparelhos só mostram/ativam os botões se a sessão avisar que trata os controles.
+            @Suppress("DEPRECATION")
+            setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS)
             isActive = true
         }
         atualizarSessao()
@@ -110,6 +113,7 @@ class SpotifyService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         garantirPrimeiroPlano()
+        intent?.action?.let { SpotifyPlayer.log("notificação: " + it.substringAfterLast('.')) }
         when (intent?.action) {
             ACAO_VOLTAR -> SpotifyPlayer.comando(SpotifyPlayer.CMD_VOLTAR)
             ACAO_PLAY_PAUSE -> SpotifyPlayer.comando(SpotifyPlayer.CMD_PLAY_PAUSE)

@@ -21,8 +21,6 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import org.json.JSONObject
 import org.json.JSONTokener
-import android.webkit.WebResourceResponse
-import java.io.ByteArrayInputStream
 
 /**
  * ✅ TESTE (só para uso próprio): "dono" do player do Spotify.
@@ -49,36 +47,6 @@ object SpotifyPlayer {
     const val CMD_VOLTAR = "prev"
 
     private const val URL_INICIAL = "https://music.youtube.com"
-
-    private val DOMINIOS_BLOQUEADOS = listOf(
-    "doubleclick.net",
-    "googlesyndication.com",
-    "googleadservices.com",
-    "google-analytics.com",
-    "adservice.google.com",
-    "pagead2.googlesyndication.com",
-    "imasdk.googleapis.com",
-    "youtube.com/api/stats/ads",
-    "youtube.com/pagead/",
-    "music.youtube.com/api/stats/ads",
-    "music.youtube.com/pagead/"
-    )
-    
-    private fun ehAnuncio(url: String): Boolean {
-    val u = url.lowercase()
-    return DOMINIOS_BLOQUEADOS.any { u.contains(it) }
-    }
-
-    // Modo celular: se identifica como Chrome de celular (sem o "; wv" que denuncia WebView).
-    private const val USER_AGENT_CELULAR =
-        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) " +
-            "Chrome/139.0.0.0 Mobile Safari/537.36"
-
-    // Modo PC: se identifica como Chrome de computador (site grande, com zoom). É o único modo em
-    // que o Spotify libera "Sua Biblioteca" e criar playlist: no modo celular ele manda baixar o app.
-    private const val USER_AGENT_DESKTOP =
-        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " +
-            "Chrome/139.0.0.0 Safari/537.36"
 
     private const val PREFS = "vltv_spotify"
     private const val PREF_MODO_PC = "modo_pc"
@@ -162,6 +130,42 @@ object SpotifyPlayer {
               };
             }
           } catch (z) {}
+          // FOCO PRESO: depois de tocar num botão (ex.: próxima), tira o foco/realce para ele não ficar "marcado".
+          try {
+            var st = document.createElement('style');
+            st.textContent = '*{-webkit-tap-highlight-color:transparent!important} button:focus,[role="button"]:focus,a:focus{outline:none!important}';
+            (document.head || document.documentElement).appendChild(st);
+            ['click','touchend'].forEach(function(n){
+              document.addEventListener(n, function(ev){
+                var alvo = ev.target;
+                setTimeout(function(){
+                  try {
+                    var a = document.activeElement;
+                    var tag = a && a.tagName ? a.tagName.toLowerCase() : '';
+                    if (a && a !== document.body && tag !== 'input' && tag !== 'textarea' && !a.isContentEditable && a.blur) a.blur();
+                    ['pointerout','mouseout','mouseleave'].forEach(function(tp){
+                      if (alvo && alvo.dispatchEvent) alvo.dispatchEvent(new MouseEvent(tp, {bubbles: true}));
+                    });
+                  } catch (e) {}
+                }, 60);
+              }, true);
+            });
+          } catch (w) {}
+          // MINI PLAYER (YouTube Music): tocar no nome da música/artista abria a página do artista.
+          // Aqui, tocar no texto do mini player expande o player (como o botão de expandir faria).
+          try {
+            document.addEventListener('click', function(ev){
+              var t = ev.target;
+              if (!t || !t.closest) return;
+              var barra = t.closest('ytmusic-player-bar');
+              if (!barra) return;
+              if (t.closest('button,tp-yt-paper-icon-button,yt-icon-button,tp-yt-paper-slider,#progress-bar,ytmusic-like-button-renderer,ytmusic-menu-renderer')) return;
+              if (!t.closest('a')) return;
+              ev.preventDefault(); ev.stopImmediatePropagation();
+              var abrir = barra.querySelector('.toggle-player-page-button');
+              if (abrir) abrir.click(); else barra.click();
+            }, true);
+          } catch (v) {}
         })()
     """.trimIndent()
 
@@ -222,7 +226,12 @@ object SpotifyPlayer {
               }
               return out;
             };
+            // A busca do "bloco do player" é pesada (percorre a página inteira). Só roda se faltar
+            // título/capa, ou a cada 5 s. Antes rodava toda leitura e travava o som do YouTube Music.
+            var agoraMs = Date.now();
+            var pesado = (!t || !art || !V.cT || agoraMs - V.cT > 5000);
             var bloco = null;
+            if (pesado) {
             try {
               var imgs0 = document.querySelectorAll('img'), melhorBottom = -1;
               for (var i0 = 0; i0 < imgs0.length; i0++) {
@@ -287,8 +296,10 @@ object SpotifyPlayer {
                 }
               }
             }
+            }
             // O site está mostrando os controles dele quando o mini player ou o player expandido aparece.
-            var ctl = !!bloco;
+            var ctl = pesado ? !!bloco : !!V.cC;
+            if (pesado) { V.cT = agoraMs; V.cC = ctl; }
             return JSON.stringify({t: t || '', c: ctl, a: a || '', p: tocando, m: temMidia, f: terminou,
                                    pos: Math.round(pos), dur: Math.round(dur), art: art});
           } catch (err) { return '{}'; }
@@ -405,14 +416,14 @@ object SpotifyPlayer {
         """.trimIndent()
     )
 
-    // Pular faixa (próxima / anterior) em até 3 tentativas, da mais direta para a mais "teimosa":
-    //  1 = clica no botão de pular que está na página (data-testid ou nome do botão)
-    //  2 = usa o comando que o próprio Spotify registrou no mediaSession
-    //  3 = manda o atalho de teclado do Spotify (Ctrl + seta direita / esquerda)
-    // Cada tentativa devolve "ok" (achou como fazer) ou "nao". Quem decide passar para a próxima
-    // tentativa é o Kotlin (função pular), que também confere se a música realmente mudou.
-    private fun jsPular(avancar: Boolean, tentativa: Int): String {
+    // Pular faixa (próxima / anterior). Três jeitos possíveis:
+    //  1 = clica no botão de pular da página (Spotify: data-testid; YouTube Music: .next-button etc.)
+    //  2 = usa o comando que o próprio site registrou no mediaSession (o que o Chrome usa na tela de bloqueio)
+    //  3 = manda o atalho de teclado (Ctrl + seta)
+    // Cada um devolve "ok:..." (achou como fazer) ou "nao:...". O jeito 3 só roda se os outros não acharam nada.
+    private fun jsPular(avancar: Boolean, jeito: Int): String {
         val testId = if (avancar) "control-button-skip-forward" else "control-button-skip-back"
+        val classe = if (avancar) ".next-button" else ".previous-button"
         val regex = if (avancar) {
             "/^(próxima|proxima|próximo|proximo|faixa seguinte|seguinte|next|skip forward|siguiente|avançar)/"
         } else {
@@ -421,33 +432,38 @@ object SpotifyPlayer {
         val nomeHandler = if (avancar) "nexttrack" else "previoustrack"
         val tecla = if (avancar) "ArrowRight" else "ArrowLeft"
         val codigo = if (avancar) 39 else 37
-        return when (tentativa) {
+        return when (jeito) {
             1 -> """
                 (function(){
+                  var oculta = document.hidden ? 'oculta' : 'visivel';
                   try {
-                    var b = document.querySelector('[data-testid="$testId"]');
+                    var b = document.querySelector('[data-testid="$testId"]') ||
+                            document.querySelector('ytmusic-player-bar $classe') ||
+                            document.querySelector('$classe');
                     if (!b) {
                       var rx = $regex;
-                      var bs = document.querySelectorAll('button[aria-label],[role="button"][aria-label]');
+                      var bs = document.querySelectorAll('button,[role="button"],tp-yt-paper-icon-button,yt-icon-button');
                       for (var i = 0; i < bs.length; i++) {
-                        if (rx.test((bs[i].getAttribute('aria-label') || '').toLowerCase().trim())) { b = bs[i]; break; }
+                        var nome = (bs[i].getAttribute('aria-label') || bs[i].getAttribute('title') || '').toLowerCase().trim();
+                        if (nome && rx.test(nome)) { b = bs[i]; break; }
                       }
                     }
-                    if (b) { b.click(); return 'ok'; }
+                    if (b) { b.click(); return 'ok:botao:' + oculta; }
                   } catch (e) {}
-                  return 'nao';
+                  return 'nao:botao:' + oculta;
                 })()
             """.trimIndent()
             2 -> """
                 (function(){
+                  var oculta = document.hidden ? 'oculta' : 'visivel';
                   try {
                     var V = window.__vltv;
                     if (V && typeof V.h['$nomeHandler'] === 'function') {
                       V.h['$nomeHandler']({action: '$nomeHandler'});
-                      return 'ok';
+                      return 'ok:handler:' + oculta;
                     }
                   } catch (e) {}
-                  return 'nao';
+                  return 'nao:handler:' + oculta;
                 })()
             """.trimIndent()
             else -> """
@@ -460,9 +476,9 @@ object SpotifyPlayer {
                     var alvo = document.activeElement || document.body;
                     alvo.dispatchEvent(mk('keydown'));
                     alvo.dispatchEvent(mk('keyup'));
-                    return 'ok';
+                    return 'ok:tecla';
                   } catch (e) {}
-                  return 'nao';
+                  return 'nao:tecla';
                 })()
             """.trimIndent()
         }
@@ -542,6 +558,21 @@ object SpotifyPlayer {
 
     fun atual(): WebView? = webView
 
+    // ── Diagnóstico: últimas ações (botões da notificação / tela de bloqueio / barra do app) ────
+    private val registro = ArrayList<String>()
+    private val formatoHora = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
+
+    fun log(msg: String) {
+        synchronized(registro) {
+            registro.add(formatoHora.format(java.util.Date()) + "  " + msg)
+            while (registro.size > 40) registro.removeAt(0)
+        }
+    }
+
+    fun diagnostico(): String = synchronized(registro) {
+        if (registro.isEmpty()) "(nada registrado ainda)" else registro.joinToString("\n")
+    }
+
     private val leitor = object : Runnable {
         override fun run() {
             lerEstado()
@@ -586,7 +617,7 @@ object SpotifyPlayer {
     }
 
     /** Chamado depois de colocar a WebView na tela cheia: evita a tela preta ao voltar. */
-    fun prepararParaTela(wv: WebView) {
+    fun prepararParaTela(wv: WebView, forcarRedesenho: Boolean = false) {
         wv.visibility = View.VISIBLE
         wv.onResume()
         wv.resumeTimers()
@@ -598,11 +629,14 @@ object SpotifyPlayer {
             wv.evaluateJavascript("window.dispatchEvent(new Event('resize'));", null)
         }, 250L)
         // Segundo empurrão: ao desdobrar o aparelho a primeira tentativa às vezes chega cedo demais.
-        wv.postDelayed({
-            wv.visibility = View.INVISIBLE
-            wv.visibility = View.VISIBLE
-            wv.invalidate()
-        }, 700L)
+        // Só ao dobrar/desdobrar: trocar a visibilidade à toa ao voltar para o app fazia o som falhar.
+        if (forcarRedesenho) {
+            wv.postDelayed({
+                wv.visibility = View.INVISIBLE
+                wv.visibility = View.VISIBLE
+                wv.invalidate()
+            }, 700L)
+        }
     }
 
     /** A tela do Spotify fechou: se a WebView ainda estiver nela, solta (a música não para). */
@@ -641,6 +675,7 @@ object SpotifyPlayer {
     }
 
     fun comando(comando: String) {
+        log("comando recebido: $comando (tela aberta=$telaAberta, tocando=$tocando)")
         val wv = webView ?: return
         when (comando) {
             CMD_PLAY_PAUSE -> {
@@ -651,8 +686,8 @@ object SpotifyPlayer {
                 // Mostra o novo estado na hora; a leitura seguinte confirma.
                 definirEstado(titulo, artista, vaiTocar)
             }
-            CMD_AVANCAR -> pular(true, 1, titulo, posicaoMs)
-            CMD_VOLTAR -> pular(false, 1, titulo, posicaoMs)
+            CMD_AVANCAR -> pular(true, 0, if (telaAberta) "app" else "fora")
+            CMD_VOLTAR -> pular(false, 0, if (telaAberta) "app" else "fora")
             else -> return
         }
         handler.postDelayed({ lerEstado() }, 600L)
@@ -660,24 +695,24 @@ object SpotifyPlayer {
     }
 
     /**
-     * Próxima / anterior. Tenta o jeito 1; se não achou como fazer, ou se passou um tempo e a música
-     * não mudou (nem voltou ao início), tenta o jeito 2 e depois o 3 (veja jsPular).
+     * Próxima / anterior. Com a tela do app aberta tenta: botão da página -> comando do site -> teclado.
+     * Com a tela bloqueada / app fechado tenta: comando do site -> botão -> teclado (o comando do site
+     * é o que funciona com a página "escondida"). Só passa para o próximo jeito quando o anterior
+     * NÃO achou como fazer. Não repete por demora: com anúncio a música demora a trocar, e repetir
+     * pularia duas faixas.
      */
-    private fun pular(avancar: Boolean, tentativa: Int, tituloAntes: String, posAntes: Long) {
-        val wv = webView ?: return
-        wv.evaluateJavascript(jsPular(avancar, tentativa)) { r ->
-            val fez = (r ?: "").contains("ok")
-            if (!fez) {
-                if (tentativa < 3) pular(avancar, tentativa + 1, tituloAntes, posAntes)
-                return@evaluateJavascript
-            }
-            if (tentativa >= 3) return@evaluateJavascript
-            handler.postDelayed({ lerEstado() }, 900L)
-            handler.postDelayed({ lerEstado() }, 1700L)
-            handler.postDelayed({
-                val mudou = titulo != tituloAntes || posicaoMs < posAntes - 1500L
-                if (!mudou && webView != null) pular(avancar, tentativa + 1, tituloAntes, posAntes)
-            }, 2300L)
+    private fun pular(avancar: Boolean, posicao: Int, origem: String) {
+        val wv = webView
+        if (wv == null) {
+            log("$origem: sem player (WebView nula)")
+            return
+        }
+        val ordem = if (telaAberta) intArrayOf(1, 2, 3) else intArrayOf(2, 1, 3)
+        val jeito = ordem[posicao]
+        wv.evaluateJavascript(jsPular(avancar, jeito)) { r ->
+            val txt = (r ?: "null").trim('"')
+            log("$origem " + (if (avancar) "PRÓXIMA" else "ANTERIOR") + " -> " + txt)
+            if (!txt.startsWith("ok") && posicao < ordem.size - 1) pular(avancar, posicao + 1, origem)
         }
     }
 
