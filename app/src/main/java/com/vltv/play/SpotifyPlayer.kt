@@ -384,21 +384,68 @@ object SpotifyPlayer {
         """.trimIndent()
     )
 
-    private val JS_PROXIMA = jsComando(
-        "nexttrack",
-        "return " + jsBotao(
-            "control-button-skip-forward",
-            "/^(próxima|proxima|próximo|proximo|next|siguiente|avançar)/"
-        ) + ";"
-    )
-
-    private val JS_ANTERIOR = jsComando(
-        "previoustrack",
-        "return " + jsBotao(
-            "control-button-skip-back",
-            "/^(anterior|previous|faixa anterior)/"
-        ) + ";"
-    )
+    // Pular faixa (próxima / anterior) em até 3 tentativas, da mais direta para a mais "teimosa":
+    //  1 = clica no botão de pular que está na página (data-testid ou nome do botão)
+    //  2 = usa o comando que o próprio Spotify registrou no mediaSession
+    //  3 = manda o atalho de teclado do Spotify (Ctrl + seta direita / esquerda)
+    // Cada tentativa devolve "ok" (achou como fazer) ou "nao". Quem decide passar para a próxima
+    // tentativa é o Kotlin (função pular), que também confere se a música realmente mudou.
+    private fun jsPular(avancar: Boolean, tentativa: Int): String {
+        val testId = if (avancar) "control-button-skip-forward" else "control-button-skip-back"
+        val regex = if (avancar) {
+            "/^(próxima|proxima|próximo|proximo|faixa seguinte|seguinte|next|skip forward|siguiente|avançar)/"
+        } else {
+            "/^(anterior|previous|skip back|faixa anterior|música anterior|musica anterior|previous track)/"
+        }
+        val nomeHandler = if (avancar) "nexttrack" else "previoustrack"
+        val tecla = if (avancar) "ArrowRight" else "ArrowLeft"
+        val codigo = if (avancar) 39 else 37
+        return when (tentativa) {
+            1 -> """
+                (function(){
+                  try {
+                    var b = document.querySelector('[data-testid="$testId"]');
+                    if (!b) {
+                      var rx = $regex;
+                      var bs = document.querySelectorAll('button[aria-label],[role="button"][aria-label]');
+                      for (var i = 0; i < bs.length; i++) {
+                        if (rx.test((bs[i].getAttribute('aria-label') || '').toLowerCase().trim())) { b = bs[i]; break; }
+                      }
+                    }
+                    if (b) { b.click(); return 'ok'; }
+                  } catch (e) {}
+                  return 'nao';
+                })()
+            """.trimIndent()
+            2 -> """
+                (function(){
+                  try {
+                    var V = window.__vltv;
+                    if (V && typeof V.h['$nomeHandler'] === 'function') {
+                      V.h['$nomeHandler']({action: '$nomeHandler'});
+                      return 'ok';
+                    }
+                  } catch (e) {}
+                  return 'nao';
+                })()
+            """.trimIndent()
+            else -> """
+                (function(){
+                  try {
+                    var mk = function(tipo){
+                      return new KeyboardEvent(tipo, {key: '$tecla', code: '$tecla', keyCode: $codigo, which: $codigo,
+                                                      ctrlKey: true, bubbles: true, cancelable: true});
+                    };
+                    var alvo = document.activeElement || document.body;
+                    alvo.dispatchEvent(mk('keydown'));
+                    alvo.dispatchEvent(mk('keyup'));
+                    return 'ok';
+                  } catch (e) {}
+                  return 'nao';
+                })()
+            """.trimIndent()
+        }
+    }
 
     private fun jsBuscar(ms: Long) = """
         (function(){
@@ -583,12 +630,34 @@ object SpotifyPlayer {
                 // Mostra o novo estado na hora; a leitura seguinte confirma.
                 definirEstado(titulo, artista, vaiTocar)
             }
-            CMD_AVANCAR -> wv.evaluateJavascript(JS_PROXIMA, null)
-            CMD_VOLTAR -> wv.evaluateJavascript(JS_ANTERIOR, null)
+            CMD_AVANCAR -> pular(true, 1, titulo, posicaoMs)
+            CMD_VOLTAR -> pular(false, 1, titulo, posicaoMs)
             else -> return
         }
         handler.postDelayed({ lerEstado() }, 600L)
         handler.postDelayed({ lerEstado() }, 1800L)
+    }
+
+    /**
+     * Próxima / anterior. Tenta o jeito 1; se não achou como fazer, ou se passou um tempo e a música
+     * não mudou (nem voltou ao início), tenta o jeito 2 e depois o 3 (veja jsPular).
+     */
+    private fun pular(avancar: Boolean, tentativa: Int, tituloAntes: String, posAntes: Long) {
+        val wv = webView ?: return
+        wv.evaluateJavascript(jsPular(avancar, tentativa)) { r ->
+            val fez = (r ?: "").contains("ok")
+            if (!fez) {
+                if (tentativa < 3) pular(avancar, tentativa + 1, tituloAntes, posAntes)
+                return@evaluateJavascript
+            }
+            if (tentativa >= 3) return@evaluateJavascript
+            handler.postDelayed({ lerEstado() }, 900L)
+            handler.postDelayed({ lerEstado() }, 1700L)
+            handler.postDelayed({
+                val mudou = titulo != tituloAntes || posicaoMs < posAntes - 1500L
+                if (!mudou && webView != null) pular(avancar, tentativa + 1, tituloAntes, posAntes)
+            }, 2300L)
+        }
     }
 
     /** Arrastar a barra de progresso da notificação / tela de bloqueio. */
