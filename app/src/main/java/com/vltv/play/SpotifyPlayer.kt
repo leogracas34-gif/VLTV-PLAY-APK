@@ -21,6 +21,8 @@ import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import org.json.JSONObject
 import org.json.JSONTokener
+import android.webkit.WebResourceResponse
+import java.io.ByteArrayInputStream
 
 /**
  * ✅ TESTE (só para uso próprio): "dono" do player do Spotify.
@@ -47,6 +49,25 @@ object SpotifyPlayer {
     const val CMD_VOLTAR = "prev"
 
     private const val URL_INICIAL = "https://music.youtube.com"
+
+    private val DOMINIOS_BLOQUEADOS = listOf(
+    "doubleclick.net",
+    "googlesyndication.com",
+    "googleadservices.com",
+    "google-analytics.com",
+    "adservice.google.com",
+    "pagead2.googlesyndication.com",
+    "imasdk.googleapis.com",
+    "youtube.com/api/stats/ads",
+    "youtube.com/pagead/",
+    "music.youtube.com/api/stats/ads",
+    "music.youtube.com/pagead/"
+    )
+    
+    private fun ehAnuncio(url: String): Boolean {
+    val u = url.lowercase()
+    return DOMINIOS_BLOQUEADOS.any { u.contains(it) }
+    }
 
     // Modo celular: se identifica como Chrome de celular (sem o "; wv" que denuncia WebView).
     private const val USER_AGENT_CELULAR =
