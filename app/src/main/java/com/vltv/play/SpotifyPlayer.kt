@@ -16,11 +16,13 @@ import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import org.json.JSONObject
 import org.json.JSONTokener
+import java.io.ByteArrayInputStream
 
 /**
  * ✅ TESTE (só para uso próprio): "dono" do player do Spotify.
@@ -47,6 +49,25 @@ object SpotifyPlayer {
     const val CMD_VOLTAR = "prev"
 
     private const val URL_INICIAL = "https://music.youtube.com"
+
+    private val DOMINIOS_BLOQUEADOS = listOf(
+        "doubleclick.net",
+        "googlesyndication.com",
+        "googleadservices.com",
+        "google-analytics.com",
+        "adservice.google.com",
+        "pagead2.googlesyndication.com",
+        "imasdk.googleapis.com",
+        "youtube.com/api/stats/ads",
+        "youtube.com/pagead/",
+        "music.youtube.com/api/stats/ads",
+        "music.youtube.com/pagead/"
+    )
+
+    private fun ehAnuncio(url: String): Boolean {
+        val u = url.lowercase()
+        return DOMINIOS_BLOQUEADOS.any { u.contains(it) }
+    }
 
     private const val PREFS = "vltv_spotify"
     private const val PREF_MODO_PC = "modo_pc"
@@ -166,6 +187,35 @@ object SpotifyPlayer {
               if (abrir) abrir.click(); else barra.click();
             }, true);
           } catch (v) {}
+
+          // AUTO-SKIP DE ANÚNCIOS + DESMUTAR + FECHA POP-UP PREMIUM
+          try {
+            setInterval(function(){
+              var p = document.querySelector('#movie_player') || document.querySelector('.html5-video-player');
+              var v = document.querySelector('video');
+              var emAnuncio = p && (p.classList.contains('ad-showing') || p.classList.contains('ad-interrupting'));
+              if (emAnuncio && v) {
+                v.muted = true;
+                if (isFinite(v.duration) && v.duration > 0) {
+                  v.currentTime = v.duration;
+                }
+              } else if (v && v.muted && !emAnuncio) {
+                v.muted = false;
+              }
+              var btnPular = document.querySelector(
+                '.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button, [class*="skip-button"]'
+              );
+              if (btnPular) btnPular.click();
+
+              var botoes = document.querySelectorAll('button, yt-button-renderer');
+              for (var i = 0; i < botoes.length; i++) {
+                var txt = (botoes[i].innerText || '').trim().toLowerCase();
+                if (txt === 'agora não' || txt === 'no thanks' || txt === 'dispensar') {
+                  botoes[i].click();
+                }
+              }
+            }, 300);
+          } catch (adErr) {}
         })()
     """.trimIndent()
 
@@ -768,6 +818,14 @@ object SpotifyPlayer {
                 return esquema != "http" && esquema != "https"
             }
 
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                val url = request.url.toString()
+                if (ehAnuncio(url)) {
+                    return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                }
+                return super.shouldInterceptRequest(view, request)
+            }
+
             private var ultimoCaminho = ""
 
             // O Spotify é um site que troca de página sem recarregar e mantém a rolagem da página
@@ -796,6 +854,18 @@ object SpotifyPlayer {
             override fun onPageFinished(view: WebView, url: String?) {
                 super.onPageFinished(view, url)
                 view.evaluateJavascript(JS_GANCHO, null)
+                view.evaluateJavascript(
+                    """
+                    (function(){
+                      if (document.getElementById('__vltv_adblock')) return;
+                      var s = document.createElement('style');
+                      s.id = '__vltv_adblock';
+                      s.textContent = 'ytmusic-mealbar-promo-renderer, ytmusic-statement-banner-renderer, ytmusic-banner-promo-renderer, .ytp-ad-module, .ytp-ad-overlay-container, #player-ads, ytd-ad-slot-renderer { display: none !important; }';
+                      document.head.appendChild(s);
+                    })();
+                    """.trimIndent(),
+                    null
+                )
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
