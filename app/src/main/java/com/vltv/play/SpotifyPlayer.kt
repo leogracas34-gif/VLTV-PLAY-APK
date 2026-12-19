@@ -123,6 +123,85 @@ object SpotifyPlayer {
               if (navigator.mediaSession && navigator.mediaSession.metadata) V.meta = navigator.mediaSession.metadata;
             }
           } catch (y) {}
+          // TELA BLOQUEADA / SEGUNDO PLANO: mascara document.hidden e visibilityState para o
+          // YouTube Music não pausar o áudio quando a tela apaga ou bloqueia.
+          try {
+            Object.defineProperty(document, 'hidden', { configurable: true, get: function(){ return false; } });
+            Object.defineProperty(document, 'webkitHidden', { configurable: true, get: function(){ return false; } });
+            Object.defineProperty(document, 'visibilityState', { configurable: true, get: function(){ return 'visible'; } });
+            Object.defineProperty(document, 'webkitVisibilityState', { configurable: true, get: function(){ return 'visible'; } });
+            document.addEventListener('visibilitychange', function(e){ e.stopImmediatePropagation(); }, true);
+            document.addEventListener('webkitvisibilitychange', function(e){ e.stopImmediatePropagation(); }, true);
+            window.addEventListener('visibilitychange', function(e){ e.stopImmediatePropagation(); }, true);
+            window.addEventListener('blur', function(e){ e.stopImmediatePropagation(); }, true);
+          } catch (bgErr) {}
+          // INTERCEPTAÇÃO LIMPA DE ANÚNCIOS: remove adPlacements/playerAds/adSlots antes de o
+          // player do YouTube Music receber os dados da música (sem piscar tela nem ícone cinza).
+          try {
+            var AD_KEYS = ['adPlacements', 'playerAds', 'adSlots', 'adBreakHeartbeatParams'];
+            function limparAnuncios(obj){
+              if (!obj || typeof obj !== 'object') return obj;
+              for (var k = 0; k < AD_KEYS.length; k++) {
+                if (AD_KEYS[k] in obj) {
+                  if (Array.isArray(obj[AD_KEYS[k]])) obj[AD_KEYS[k]] = [];
+                  else delete obj[AD_KEYS[k]];
+                }
+              }
+              if (obj.playerResponse && typeof obj.playerResponse === 'object') {
+                limparAnuncios(obj.playerResponse);
+              }
+              return obj;
+            }
+            if (window.ytInitialPlayerResponse) {
+              limparAnuncios(window.ytInitialPlayerResponse);
+            }
+            var origFetch = window.fetch;
+            if (origFetch) {
+              window.fetch = function(input, init){
+                var url = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
+                var p = origFetch.apply(this, arguments);
+                if (url.indexOf('/youtubei/v1/player') >= 0 || url.indexOf('/youtubei/v1/next') >= 0) {
+                  return p.then(function(resp){
+                    try {
+                      return resp.clone().json().then(function(data){
+                        limparAnuncios(data);
+                        return new Response(JSON.stringify(data), {
+                          status: resp.status,
+                          statusText: resp.statusText,
+                          headers: resp.headers
+                        });
+                      }).catch(function(){ return resp; });
+                    } catch (e) { return resp; }
+                  });
+                }
+                return p;
+              };
+            }
+            var origOpen = XMLHttpRequest.prototype.open;
+            var origSend = XMLHttpRequest.prototype.send;
+            XMLHttpRequest.prototype.open = function(method, url){
+              this.__vltv_url = String(url || '');
+              return origOpen.apply(this, arguments);
+            };
+            XMLHttpRequest.prototype.send = function(){
+              var xhr = this;
+              var u = xhr.__vltv_url || '';
+              if (u.indexOf('/youtubei/v1/player') >= 0 || u.indexOf('/youtubei/v1/next') >= 0) {
+                xhr.addEventListener('readystatechange', function(){
+                  if (xhr.readyState === 4 && xhr.responseText) {
+                    try {
+                      var data = JSON.parse(xhr.responseText);
+                      limparAnuncios(data);
+                      var limpo = JSON.stringify(data);
+                      Object.defineProperty(xhr, 'responseText', { configurable: true, get: function(){ return limpo; } });
+                      Object.defineProperty(xhr, 'response', { configurable: true, get: function(){ return xhr.responseType === 'json' ? data : limpo; } });
+                    } catch (e) {}
+                  }
+                });
+              }
+              return origSend.apply(this, arguments);
+            };
+          } catch (adIntErr) {}
           // TOPO IMEDIATO: assim que o Spotify troca de página (pushState), segura a rolagem em zero
           // a cada quadro, por até 1,5 s, até o usuário encostar na tela. A nova página já nasce no topo.
           try {
@@ -197,26 +276,9 @@ object SpotifyPlayer {
               if (abrir) abrir.click(); else barra.click();
             }, true);
           } catch (v) {}
-
-          // AUTO-SKIP DE ANÚNCIOS + DESMUTAR + FECHA POP-UP PREMIUM
+          // Fecha pop-ups promocionais ("Agora não" / "no thanks" / "dispensar") sem mexer no <video>.
           try {
             setInterval(function(){
-              var p = document.querySelector('#movie_player') || document.querySelector('.html5-video-player');
-              var v = document.querySelector('video');
-              var emAnuncio = p && (p.classList.contains('ad-showing') || p.classList.contains('ad-interrupting'));
-              if (emAnuncio && v) {
-                v.muted = true;
-                if (isFinite(v.duration) && v.duration > 0) {
-                  v.currentTime = v.duration;
-                }
-              } else if (v && v.muted && !emAnuncio) {
-                v.muted = false;
-              }
-              var btnPular = document.querySelector(
-                '.ytp-ad-skip-button, .ytp-ad-skip-button-modern, .ytp-skip-ad-button, [class*="skip-button"]'
-              );
-              if (btnPular) btnPular.click();
-
               var botoes = document.querySelectorAll('button, yt-button-renderer');
               for (var i = 0; i < botoes.length; i++) {
                 var txt = (botoes[i].innerText || '').trim().toLowerCase();
@@ -224,8 +286,8 @@ object SpotifyPlayer {
                   botoes[i].click();
                 }
               }
-            }, 300);
-          } catch (adErr) {}
+            }, 1000);
+          } catch (popErr) {}
         })()
     """.trimIndent()
 
