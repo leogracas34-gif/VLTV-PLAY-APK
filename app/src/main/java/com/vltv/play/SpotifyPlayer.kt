@@ -205,6 +205,8 @@ object SpotifyPlayer {
           // TOPO IMEDIATO: assim que o Spotify troca de página (pushState), segura a rolagem em zero
           // a cada quadro, por até 1,5 s, até o usuário encostar na tela. A nova página já nasce no topo.
           try {
+            // Só no Spotify: no YouTube Music essa varredura da página deixava abrir o player lento (~10 s).
+            if (location.hostname.indexOf('spotify') < 0) throw 'so-spotify';
             var travado = false, fim = 0, conts = [], quadro = 0;
             function achar(){
               conts = [];
@@ -245,21 +247,20 @@ object SpotifyPlayer {
             var st = document.createElement('style');
             st.textContent = '*{-webkit-tap-highlight-color:transparent!important} button:focus,[role="button"]:focus,a:focus{outline:none!important}';
             (document.head || document.documentElement).appendChild(st);
-            ['click','touchend'].forEach(function(n){
-              document.addEventListener(n, function(ev){
+            // Só depois de tocar em BOTÕES (ex.: próxima): tira o foco. Não mexe em toques em músicas/listas.
+            document.addEventListener('click', function(ev){
+              try {
                 var alvo = ev.target;
+                if (!alvo || !alvo.closest || !alvo.closest('button,tp-yt-paper-icon-button,yt-icon-button')) return;
                 setTimeout(function(){
                   try {
                     var a = document.activeElement;
                     var tag = a && a.tagName ? a.tagName.toLowerCase() : '';
                     if (a && a !== document.body && tag !== 'input' && tag !== 'textarea' && !a.isContentEditable && a.blur) a.blur();
-                    ['pointerout','mouseout','mouseleave'].forEach(function(tp){
-                      if (alvo && alvo.dispatchEvent) alvo.dispatchEvent(new MouseEvent(tp, {bubbles: true}));
-                    });
                   } catch (e) {}
                 }, 60);
-              }, true);
-            });
+              } catch (e2) {}
+            }, true);
           } catch (w) {}
           // MINI PLAYER (YouTube Music): tocar no nome da música/artista abria a página do artista.
           // Aqui, tocar no texto do mini player expande o player (como o botão de expandir faria).
@@ -908,6 +909,8 @@ object SpotifyPlayer {
                 val caminho = (url ?: "").substringBefore('#').substringBefore('?')
                 if (isReload || caminho == ultimoCaminho) return
                 ultimoCaminho = caminho
+                // Voltar ao topo foi feito para o Spotify; no YouTube Music só atrapalhava.
+                if (url?.contains("spotify") != true) return
                 val topo = JS_TOPO
                 view.postDelayed({ view.evaluateJavascript(topo, null) }, 250L)
                 view.postDelayed({ view.evaluateJavascript(topo, null) }, 800L)
