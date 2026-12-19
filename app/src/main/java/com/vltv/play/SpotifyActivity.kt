@@ -68,6 +68,7 @@ class SpotifyActivity : AppCompatActivity() {
         container = findViewById(R.id.spotifyContainer)
         tvStatus = findViewById(R.id.tvSpotifyStatus)
         btnModo = findViewById(R.id.btnSpotifyModo)
+        btnModo.visibility = View.GONE // só modo celular
         btnPlay = findViewById(R.id.btnSpotifyPlay)
 
         // Controles nativos (o site do Spotify esconde os dele em telas pequenas, como a mini tela do flip).
