@@ -14,6 +14,7 @@ import android.graphics.drawable.Icon
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.Handler
@@ -66,6 +67,7 @@ class SpotifyService : Service() {
 
     private var sessao: MediaSession? = null
     private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
     private var emPrimeiroPlano = false
 
     private var titulo = ""
@@ -109,6 +111,23 @@ class SpotifyService : Service() {
         } catch (e: Exception) {
             e.printStackTrace()
         }
+
+        // Mantém o Wi-Fi ativo com a tela bloqueada para evitar cortes no streaming.
+        try {
+            val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            @Suppress("DEPRECATION")
+            val modoWifi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+            } else {
+                WifiManager.WIFI_MODE_FULL_HIGH_PERF
+            }
+            wifiLock = wm?.createWifiLock(modoWifi, "vltv:spotify_wifi")?.apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -128,6 +147,8 @@ class SpotifyService : Service() {
         sessao = null
         try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (e: Exception) { e.printStackTrace() }
         wakeLock = null
+        try { if (wifiLock?.isHeld == true) wifiLock?.release() } catch (e: Exception) { e.printStackTrace() }
+        wifiLock = null
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } else {
