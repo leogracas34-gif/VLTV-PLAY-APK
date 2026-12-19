@@ -69,6 +69,16 @@ object SpotifyPlayer {
         return DOMINIOS_BLOQUEADOS.any { u.contains(it) }
     }
 
+    // Modo celular: se identifica como Chrome de celular (sem o "; wv" que denuncia WebView).
+    private const val USER_AGENT_CELULAR =
+        "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) " +
+            "Chrome/139.0.0.0 Mobile Safari/537.36"
+
+    // Modo PC: se identifica como Chrome de computador (site grande, com zoom).
+    private const val USER_AGENT_DESKTOP =
+        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) " +
+            "Chrome/139.0.0.0 Safari/537.36"
+
     private const val PREFS = "vltv_spotify"
     private const val PREF_MODO_PC = "modo_pc"
     private const val INTERVALO_TELA_ABERTA_MS = 800L
@@ -643,7 +653,8 @@ object SpotifyPlayer {
 
         var wv = webView
         if (wv == null) {
-            modoPc = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(PREF_MODO_PC, false)
+            // Sempre modo celular (o modo PC foi desativado), mesmo que tenha ficado salvo antes.
+            modoPc = false
             val troca = MutableContextWrapper(activity)
             contextoTroca = troca
             wv = WebView(troca)
