@@ -86,6 +86,7 @@
         android:id="@+id/barraControlesSpotify"
         android:layout_width="match_parent"
         android:layout_height="52dp"
+        android:visibility="gone"
         android:background="#000000"
         android:gravity="center"
         android:orientation="horizontal">
