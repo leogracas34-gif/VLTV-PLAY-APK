@@ -205,30 +205,18 @@ object SpotifyPlayer {
               return origSend.apply(this, arguments);
             };
           } catch (adIntErr) {}
-          // PRÉ-CARREGAMENTO DE IMAGENS/CONTEÚDOS AO ROLAR (YouTube Music)
+          // PRÉ-CARREGAMENTO LEVE DE IMAGENS: apenas troca lazy -> eager sem travar a thread de toque.
           try {
-            var vltvImgsPre = {};
             window.__vltvPreload = function(){
               try {
-                var imgs = document.querySelectorAll('img');
-                var feitas = 0;
-                for (var i = 0; i < imgs.length && feitas < 40; i++) {
-                  var im = imgs[i];
-                  if (im.getAttribute('loading') === 'lazy') im.setAttribute('loading', 'eager');
-                  im.setAttribute('decoding', 'async');
-                  var src = im.getAttribute('data-src') || im.getAttribute('data-thumb') || im.currentSrc || im.src || '';
-                  if (src && src.indexOf('http') === 0 && !vltvImgsPre[src]) {
-                    vltvImgsPre[src] = 1;
-                    var pre = new Image();
-                    pre.decoding = 'async';
-                    pre.src = src;
-                    feitas++;
-                  }
+                var imgs = document.querySelectorAll('img[loading="lazy"]');
+                for (var i = 0; i < imgs.length; i++) {
+                  imgs[i].setAttribute('loading', 'eager');
+                  imgs[i].setAttribute('decoding', 'async');
                 }
               } catch (pe) {}
             };
             setTimeout(window.__vltvPreload, 1500);
-            setInterval(window.__vltvPreload, 4000);
           } catch (preErr) {}
           // TOPO IMEDIATO: assim que o Spotify troca de página (pushState), segura a rolagem em zero
           // a cada quadro, por até 1,5 s, até o usuário encostar na tela. A nova página já nasce no topo.
@@ -271,6 +259,7 @@ object SpotifyPlayer {
             }
           } catch (z) {}
           // FOCO PRESO: depois de tocar num botão (ex.: próxima/anterior), tira o foco e o círculo cinza de hover/ripple.
+          // Não mexe dentro do player expandido (ytmusic-player-page) para não bloquear Letras/Relacionados/Favoritos.
           try {
             var st = document.createElement('style');
             st.textContent =
@@ -279,11 +268,13 @@ object SpotifyPlayer {
               'tp-yt-paper-icon-button:hover,yt-icon-button:hover{background:transparent!important} ' +
               'tp-yt-paper-ripple{display:none!important}';
             (document.head || document.documentElement).appendChild(st);
-            // Só depois de tocar em BOTÕES (ex.: próxima/anterior): tira o foco e limpa o estado de hover.
+            // Só depois de tocar em BOTÕES de controle fora das abas do player expandido.
             document.addEventListener('click', function(ev){
               try {
                 var alvo = ev.target;
-                if (!alvo || !alvo.closest || !alvo.closest('button,tp-yt-paper-icon-button,yt-icon-button')) return;
+                if (!alvo || !alvo.closest) return;
+                if (alvo.closest('ytmusic-player-page')) return;
+                if (!alvo.closest('button,tp-yt-paper-icon-button,yt-icon-button')) return;
                 setTimeout(function(){
                   try {
                     var a = document.activeElement;
@@ -395,6 +386,10 @@ object SpotifyPlayer {
             if (!t) { var ytT = document.querySelector('ytmusic-player-bar .title'); if (ytT) t = (ytT.innerText || '').trim(); }
             if (!a) { var ytA = document.querySelector('ytmusic-player-bar .byline'); if (ytA) a = (ytA.innerText || '').split('•')[0].trim(); }
             if (!art) { var ytI = document.querySelector('ytmusic-player-bar img.image'); if (ytI && (ytI.currentSrc || ytI.src)) art = ytI.currentSrc || ytI.src; }
+            // Melhora a nitidez da capa na tela de bloqueio (evita imagem minúscula embaçada).
+            if (art && art.indexOf('googleusercontent.com') >= 0) {
+              art = art.replace(/=w\d+-h\d+[^&]*/i, '=w544-h544-l90-rj');
+            }
 
             // Plano B (só fora do YouTube Music): acha o player do Spotify pela POSIÇÃO na tela.
             // No YouTube Music, o mediaSession já entrega título, artista e capa sem precisar varrer a página.
@@ -519,10 +514,15 @@ object SpotifyPlayer {
           try {
             // YouTube Music: verifica se a página do player expandido está aberta
             var ytPage = document.querySelector('ytmusic-player-page');
-            if (ytPage && (ytPage.hasAttribute('player-page-open_') || ytPage.getAttribute('player-page-open') !== null)) {
-              var btnMin = document.querySelector('ytmusic-player-bar .toggle-player-page-button') ||
-                           document.querySelector('ytmusic-player-page .collapse-button') ||
-                           document.querySelector('tp-yt-paper-icon-button[aria-label*="Minimizar" i], tp-yt-paper-icon-button[aria-label*="Recolher" i], tp-yt-paper-icon-button[aria-label*="Close" i], button[aria-label*="Minimizar" i], button[aria-label*="Recolher" i]');
+            var aberta = ytPage && (
+              ytPage.hasAttribute('player-page-open_') ||
+              ytPage.getAttribute('player-page-open') !== null ||
+              (ytPage.getBoundingClientRect && ytPage.getBoundingClientRect().top < 80 && ytPage.getBoundingClientRect().height > 300)
+            );
+            if (aberta) {
+              var btnMin = document.querySelector('ytmusic-player-page .collapse-button') ||
+                           document.querySelector('ytmusic-player-bar .toggle-player-page-button') ||
+                           document.querySelector('ytmusic-player-page tp-yt-paper-icon-button[aria-label*="Fechar" i], ytmusic-player-page tp-yt-paper-icon-button[aria-label*="Minimizar" i], ytmusic-player-page tp-yt-paper-icon-button[aria-label*="Recolher" i], ytmusic-player-page tp-yt-paper-icon-button[aria-label*="Close" i], ytmusic-player-page button[aria-label*="Fechar" i]');
               if (btnMin) { btnMin.click(); return 'fechou'; }
             }
 
@@ -1047,7 +1047,7 @@ object SpotifyPlayer {
                       if (document.getElementById('__vltv_adblock')) return;
                       var s = document.createElement('style');
                       s.id = '__vltv_adblock';
-                      s.textContent = 'ytmusic-mealbar-promo-renderer, ytmusic-statement-banner-renderer, ytmusic-banner-promo-renderer, .ytp-ad-module, .ytp-ad-overlay-container, #player-ads, ytd-ad-slot-renderer { display: none !important; }';
+                      s.textContent = 'ytmusic-mealbar-promo-renderer, ytmusic-statement-banner-renderer, ytmusic-banner-promo-renderer, .ytp-ad-module, .ytp-ad-overlay-container, #player-ads, ytd-ad-slot-renderer, ytmusic-player-page .collapse-button { display: none !important; }';
                       document.head.appendChild(s);
                     })();
                     """.trimIndent(),
