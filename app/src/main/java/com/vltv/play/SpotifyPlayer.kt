@@ -82,7 +82,7 @@ object SpotifyPlayer {
 
     private const val PREFS = "vltv_spotify"
     private const val PREF_MODO_PC = "modo_pc"
-    private const val INTERVALO_TELA_ABERTA_MS = 800L
+    private const val INTERVALO_TELA_ABERTA_MS = 1500L
     private const val INTERVALO_TELA_FECHADA_MS = 1500L
     private const val MAX_TENTATIVAS_RETOMAR = 3
 
@@ -259,7 +259,7 @@ object SpotifyPlayer {
             }
           } catch (z) {}
           // FOCO PRESO: tira apenas o destaque cinza persistente em botões de controle,
-          // mantendo a sensação de toque (ripple) nas linhas de música.
+          // mantendo feedback instantâneo nas linhas de música.
           try {
             var st = document.createElement('style');
             st.textContent =
@@ -267,7 +267,7 @@ object SpotifyPlayer {
               'button:focus,[role="button"]:focus,a:focus{outline:none!important} ' +
               'tp-yt-paper-icon-button:hover,yt-icon-button:hover{background:transparent!important} ' +
               'ytmusic-player-bar tp-yt-paper-ripple{display:none!important} ' +
-              'ytmusic-responsive-list-item-renderer:active{background:rgba(255,255,255,0.12)!important;transition:background 0.08s ease!important}';
+              'ytmusic-responsive-list-item-renderer:active{background:rgba(255,255,255,0.16)!important;}';
             (document.head || document.documentElement).appendChild(st);
           } catch (w) {}
           // MINI PLAYER (YouTube Music): tocar no nome da música/artista abria a página do artista.
@@ -346,7 +346,7 @@ object SpotifyPlayer {
                 }
               } catch (e) {}
             };
-            setInterval(adLoop, 500);
+            setInterval(adLoop, 1500);
           } catch (adErr) {}
         })()
     """.trimIndent()
@@ -626,7 +626,7 @@ object SpotifyPlayer {
     //  1 = clica no botão de pular da página (Spotify: data-testid; YouTube Music: .next-button etc.)
     //  2 = usa o comando que o próprio site registrou no mediaSession (o que o Chrome usa na tela de bloqueio)
     //  3 = manda o atalho de teclado (Ctrl + seta)
-    // Cada um devolve "ok:..." (achou como fazer) ou "nao:...". O jeito 3 só roda se os outros não acharam nada.
+    // Cada um devolve "ok:..." (achou como fazer) ou "nao:...".
     private fun jsPular(avancar: Boolean, jeito: Int): String {
         val testId = if (avancar) "control-button-skip-forward" else "control-button-skip-back"
         val classe = if (avancar) ".next-button" else ".previous-button"
@@ -924,11 +924,7 @@ object SpotifyPlayer {
     }
 
     /**
-     * Próxima / anterior. Com a tela do app aberta tenta: botão da página -> comando do site -> teclado.
-     * Com a tela bloqueada / app fechado tenta: comando do site -> botão -> teclado (o comando do site
-     * é o que funciona com a página "escondida"). Só passa para o próximo jeito quando o anterior
-     * NÃO achou como fazer. Não repete por demora: com anúncio a música demora a trocar, e repetir
-     * pularia duas faixas.
+     * Próxima / anterior. Sem KeyboardEvent (que travava o foco da WebView ao voltar).
      */
     private fun pular(avancar: Boolean, posicao: Int, origem: String) {
         val wv = webView
@@ -936,7 +932,7 @@ object SpotifyPlayer {
             log("$origem: sem player (WebView nula)")
             return
         }
-        val ordem = if (telaAberta) intArrayOf(1, 2, 3) else intArrayOf(2, 1, 3)
+        val ordem = if (telaAberta) intArrayOf(1, 2) else intArrayOf(2, 1)
         val jeito = ordem[posicao]
         wv.evaluateJavascript(jsPular(avancar, jeito)) { r ->
             val txt = (r ?: "null").trim('"')
@@ -1051,7 +1047,7 @@ object SpotifyPlayer {
                       if (document.getElementById('__vltv_adblock')) return;
                       var s = document.createElement('style');
                       s.id = '__vltv_adblock';
-                      s.textContent = 'ytmusic-mealbar-promo-renderer, ytmusic-statement-banner-renderer, ytmusic-banner-promo-renderer, .ytp-ad-module, .ytp-ad-overlay-container, #player-ads, ytd-ad-slot-renderer { display: none !important; }';
+                      s.textContent = 'ytmusic-mealbar-promo-renderer, ytmusic-statement-banner-renderer, ytmusic-banner-promo-renderer, .ytp-ad-module, .ytp-ad-overlay-container, #player-ads, ytd-ad-slot-renderer { display: none !important; } ytmusic-av-toggle, .av-toggle { display: inline-flex !important; visibility: visible !important; }';
                       document.head.appendChild(s);
                     })();
                     """.trimIndent(),
