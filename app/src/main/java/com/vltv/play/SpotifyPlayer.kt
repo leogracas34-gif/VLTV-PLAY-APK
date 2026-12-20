@@ -304,6 +304,31 @@ object SpotifyPlayer {
               if (abrir) abrir.click(); else barra.click();
             }, true);
           } catch (v) {}
+          // LISTA DE MÚSICAS (YouTube Music): clicar no nome do artista/álbum na linha da música
+          // abria a página do artista. Agora a linha toda toca a música e abre o player;
+          // dentro do player expandido (ytmusic-player-page), clicar no artista continua normal.
+          try {
+            document.addEventListener('click', function(ev){
+              var t = ev.target;
+              if (!t || !t.closest) return;
+              if (t.closest('ytmusic-player-page')) return;
+              if (t.closest('ytmusic-menu-renderer,ytmusic-like-button-renderer,button,tp-yt-paper-icon-button,yt-icon-button,ytmusic-play-button-renderer')) return;
+              var row = t.closest('ytmusic-responsive-list-item-renderer');
+              if (!row) return;
+              var linkArtista = t.closest('a');
+              if (linkArtista) {
+                var href = linkArtista.getAttribute('href') || '';
+                if (href.indexOf('watch') >= 0) return;
+                var playTarget = row.querySelector('a[href*="watch"]') ||
+                                 row.querySelector('ytmusic-play-button-renderer button, ytmusic-play-button-renderer #play-button, ytmusic-play-button-renderer');
+                if (playTarget) {
+                  ev.preventDefault();
+                  ev.stopImmediatePropagation();
+                  playTarget.click();
+                }
+              }
+            }, true);
+          } catch (rowErr) {}
           // Fecha pop-ups promocionais ("Agora não" / "no thanks" / "dispensar") sem mexer no <video>.
           try {
             setInterval(function(){
