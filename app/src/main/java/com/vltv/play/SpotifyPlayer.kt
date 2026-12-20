@@ -211,16 +211,9 @@ object SpotifyPlayer {
           } catch (adIntErr) {}
           // PRÉ-CARREGAMENTO LEVE DE IMAGENS: apenas troca lazy -> eager sem travar a thread de toque.
           try {
-            window.__vltvPreload = function(){
-              try {
-                var imgs = document.querySelectorAll('img[loading="lazy"]');
-                for (var i = 0; i < imgs.length; i++) {
-                  imgs[i].setAttribute('loading', 'eager');
-                  imgs[i].setAttribute('decoding', 'async');
-                }
-              } catch (pe) {}
-            };
-            setTimeout(window.__vltvPreload, 1500);
+            // Desligado de propósito: forçar todas as imagens a carregarem de uma vez deixava
+            // a página (e os toques) lentos. O YouTube Music carrega as imagens sozinho, quando precisa.
+            window.__vltvPreload = function(){};
           } catch (preErr) {}
           // TOPO IMEDIATO: assim que o Spotify troca de página (pushState), segura a rolagem em zero
           // a cada quadro, por até 1,5 s, até o usuário encostar na tela. A nova página já nasce no topo.
@@ -1092,6 +1085,7 @@ object SpotifyPlayer {
         capa: String = arte
     ) {
         val mudouTocando = novoTocando != tocando
+        val mudouTexto = novoTitulo != titulo || novoArtista != artista || novoTocando != tocando
         titulo = novoTitulo
         artista = novoArtista
         tocando = novoTocando
@@ -1099,7 +1093,8 @@ object SpotifyPlayer {
         duracaoMs = dur
         arte = capa
         SpotifyService.atualizar(titulo, artista, tocando, posicaoMs, duracaoMs, arte)
-        aoAtualizarEstado?.invoke(titulo, artista, tocando)
+        // Só mexe na tela quando algo mudou (a cada 1,5 s fazia o Android refazer o layout à toa).
+        if (mudouTexto) aoAtualizarEstado?.invoke(titulo, artista, tocando)
         if (mudouTocando) aoMudarTocando?.invoke(tocando)
     }
 

@@ -61,7 +61,8 @@ object ApkVisual : Application.ActivityLifecycleCallbacks {
     }
 
     override fun onActivityResumed(activity: Activity) {
-        if (activity is PlayerActivity) return
+        // Player de vídeo e tela do YouTube Music: sem varredura de visual (deixava os toques lentos).
+        if (activity is PlayerActivity || activity is SpotifyActivity) return
         val raiz = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
         if (!ouvintes.containsKey(activity)) {
             // Listas carregam depois da tela abrir: reaplica quando o layout muda.
