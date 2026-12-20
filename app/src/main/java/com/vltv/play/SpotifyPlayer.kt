@@ -136,75 +136,6 @@ object SpotifyPlayer {
             window.addEventListener('visibilitychange', function(e){ e.stopImmediatePropagation(); }, true);
             window.addEventListener('blur', function(e){ e.stopImmediatePropagation(); }, true);
           } catch (bgErr) {}
-          // INTERCEPTAÇÃO LIMPA DE ANÚNCIOS: remove adPlacements/playerAds/adSlots antes de o
-          // player do YouTube Music receber os dados da música (sem piscar tela nem ícone cinza).
-          try {
-            var AD_KEYS = ['adPlacements', 'playerAds', 'adSlots', 'adBreakHeartbeatParams'];
-            function limparAnuncios(obj){
-              if (!obj || typeof obj !== 'object') return obj;
-              for (var k = 0; k < AD_KEYS.length; k++) {
-                if (AD_KEYS[k] in obj) {
-                  if (Array.isArray(obj[AD_KEYS[k]])) obj[AD_KEYS[k]] = [];
-                  else delete obj[AD_KEYS[k]];
-                }
-              }
-              if (obj.playerResponse && typeof obj.playerResponse === 'object') {
-                limparAnuncios(obj.playerResponse);
-              }
-              return obj;
-            }
-            if (window.ytInitialPlayerResponse) {
-              limparAnuncios(window.ytInitialPlayerResponse);
-            }
-            var origFetch = window.fetch;
-            if (origFetch) {
-              window.fetch = function(input, init){
-                var url = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
-                var p = origFetch.apply(this, arguments);
-                if (url.indexOf('/youtubei/v1/player') >= 0 || url.indexOf('/youtubei/v1/next') >= 0) {
-                  return p.then(function(resp){
-                    try {
-                      var ct = resp.headers && resp.headers.get ? (resp.headers.get('content-type') || '') : '';
-                      if (ct && ct.indexOf('json') < 0) return resp;
-                      return resp.clone().json().then(function(data){
-                        limparAnuncios(data);
-                        return new Response(JSON.stringify(data), {
-                          status: resp.status,
-                          statusText: resp.statusText,
-                          headers: resp.headers
-                        });
-                      }).catch(function(){ return resp; });
-                    } catch (e) { return resp; }
-                  });
-                }
-                return p;
-              };
-            }
-            var origOpen = XMLHttpRequest.prototype.open;
-            var origSend = XMLHttpRequest.prototype.send;
-            XMLHttpRequest.prototype.open = function(method, url){
-              this.__vltv_url = String(url || '');
-              return origOpen.apply(this, arguments);
-            };
-            XMLHttpRequest.prototype.send = function(){
-              var xhr = this;
-              var u = xhr.__vltv_url || '';
-              if (u.indexOf('/youtubei/v1/player') >= 0 || u.indexOf('/youtubei/v1/next') >= 0) {
-                xhr.addEventListener('readystatechange', function(){
-                  if (xhr.readyState === 4 && xhr.responseText) {
-                    try {
-                      var data = JSON.parse(xhr.responseText);
-                      limparAnuncios(data);
-                      var limpo = JSON.stringify(data);
-                      Object.defineProperty(xhr, 'responseText', { configurable: true, get: function(){ return limpo; } });
-                      Object.defineProperty(xhr, 'response', { configurable: true, get: function(){ return xhr.responseType === 'json' ? data : limpo; } });
-                    } catch (e) {}
-                  }
-                });
-              }
-              return origSend.apply(this, arguments);
-            };
-          } catch (adIntErr) {}
           // PRÉ-CARREGAMENTO LEVE DE IMAGENS: apenas troca lazy -> eager sem travar a thread de toque.
           try {
             window.__vltvPreload = function(){
@@ -278,7 +209,7 @@ object SpotifyPlayer {
               if (!t || !t.closest) return;
               var barra = t.closest('ytmusic-player-bar');
               if (!barra) return;
-              if (t.closest('button,tp-yt-paper-icon-button,yt-icon-button,tp-yt-paper-slider,#progress-bar,ytmusic-like-button-renderer,ytmusic-menu-renderer')) return;
+              if (t.closest('button,tp-yt-paper-icon-button,yt-icon-button,tp-yt-paper-slider,#progress-bar,ytmusic-like-button-renderer,ytmusic-menu-renderer,#play-pause-button,.play-pause-button')) return;
               if (!t.closest('a')) return;
               ev.preventDefault(); ev.stopImmediatePropagation();
               var abrir = barra.querySelector('.toggle-player-page-button');
@@ -292,7 +223,7 @@ object SpotifyPlayer {
             document.addEventListener('click', function(ev){
               var t = ev.target;
               if (!t || !t.closest) return;
-              if (t.closest('ytmusic-player-page')) return;
+              if (t.closest('ytmusic-player-page,ytmusic-player-bar')) return;
               if (t.closest('ytmusic-menu-renderer,ytmusic-like-button-renderer,button,tp-yt-paper-icon-button,yt-icon-button,ytmusic-play-button-renderer')) return;
               var row = t.closest('ytmusic-responsive-list-item-renderer');
               if (!row) return;
@@ -346,7 +277,7 @@ object SpotifyPlayer {
                 }
               } catch (e) {}
             };
-            setInterval(adLoop, 1500);
+            setInterval(adLoop, 2000);
           } catch (adErr) {}
         })()
     """.trimIndent()
@@ -622,11 +553,7 @@ object SpotifyPlayer {
         """.trimIndent()
     )
 
-    // Pular faixa (próxima / anterior). Três jeitos possíveis:
-    //  1 = clica no botão de pular da página (Spotify: data-testid; YouTube Music: .next-button etc.)
-    //  2 = usa o comando que o próprio site registrou no mediaSession (o que o Chrome usa na tela de bloqueio)
-    //  3 = manda o atalho de teclado (Ctrl + seta)
-    // Cada um devolve "ok:..." (achou como fazer) ou "nao:...".
+    // Pular faixa (próxima / anterior).
     private fun jsPular(avancar: Boolean, jeito: Int): String {
         val testId = if (avancar) "control-button-skip-forward" else "control-button-skip-back"
         val classe = if (avancar) ".next-button" else ".previous-button"
@@ -1047,7 +974,7 @@ object SpotifyPlayer {
                       if (document.getElementById('__vltv_adblock')) return;
                       var s = document.createElement('style');
                       s.id = '__vltv_adblock';
-                      s.textContent = 'ytmusic-mealbar-promo-renderer, ytmusic-statement-banner-renderer, ytmusic-banner-promo-renderer, .ytp-ad-module, .ytp-ad-overlay-container, #player-ads, ytd-ad-slot-renderer { display: none !important; } ytmusic-av-toggle, .av-toggle { display: inline-flex !important; visibility: visible !important; }';
+                      s.textContent = 'ytmusic-mealbar-promo-renderer, ytmusic-statement-banner-renderer, ytmusic-banner-promo-renderer, .ytp-ad-module, .ytp-ad-overlay-container, #player-ads, ytd-ad-slot-renderer { display: none !important; }';
                       document.head.appendChild(s);
                     })();
                     """.trimIndent(),
