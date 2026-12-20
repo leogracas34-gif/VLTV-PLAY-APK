@@ -935,7 +935,25 @@
             android:textSize="12sp"
             android:clickable="true"
             android:focusable="true"
-            android:nextFocusRight="@id/tvBtnSair"
+            android:background="@drawable/bg_tv_btn_discreto"/>
+
+        <!-- ✅ TESTE: botão do YouTube Music (abre a SpotifyActivity). Usa o mesmo id do botão do celular
+             (cardSpotifyHome), então a VPS (spotify_ativo) também liga/desliga este botão.
+             Sem nextFocus fixo nos vizinhos: o foco do controle remoto pula sozinho se o botão sumir. -->
+        <TextView
+            android:id="@+id/cardSpotifyHome"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp"
+            android:text="YouTube Music"
+            android:textColor="#9C9CA8"
+            android:textSize="12sp"
+            android:clickable="true"
+            android:focusable="true"
             android:background="@drawable/bg_tv_btn_discreto"/>
 
         <View android:layout_width="0dp" android:layout_height="0dp" android:layout_weight="1"/>
@@ -953,7 +971,6 @@
             android:textSize="12sp"
             android:clickable="true"
             android:focusable="true"
-            android:nextFocusLeft="@id/tvBtnListas"
             android:background="@drawable/bg_tv_btn_discreto"/>
     </LinearLayout>
 
