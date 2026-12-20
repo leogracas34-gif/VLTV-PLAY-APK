@@ -297,6 +297,34 @@ object SpotifyPlayer {
               }
             }, 4000);
           } catch (popErr) {}
+          // INIBIDOR DE TELA CINZA / ANÚNCIO AO PASSAR FAIXAS (YouTube Music)
+          try {
+            var adLoop = function() {
+              try {
+                var player = document.querySelector('.html5-video-player');
+                var isAd = player && (player.classList.contains('ad-showing') || player.classList.contains('ad-interrupting'));
+                if (isAd) {
+                  var skipBtn = document.querySelector('.ytp-ad-skip-button, .ytp-skip-ad-button, .ytp-ad-skip-button-modern');
+                  if (skipBtn) skipBtn.click();
+                  var v = document.querySelector('video');
+                  if (v && isFinite(v.duration) && v.duration > 0) {
+                    if (!v.muted) {
+                      v.muted = true;
+                      if (v.dataset) v.dataset.vltvMuted = '1';
+                    }
+                    v.currentTime = v.duration;
+                  }
+                } else {
+                  var v2 = document.querySelector('video');
+                  if (v2 && v2.muted && v2.dataset && v2.dataset.vltvMuted === '1') {
+                    v2.muted = false;
+                    delete v2.dataset.vltvMuted;
+                  }
+                }
+              } catch (e) {}
+            };
+            setInterval(adLoop, 500);
+          } catch (adErr) {}
         })()
     """.trimIndent()
 
@@ -453,11 +481,21 @@ object SpotifyPlayer {
         })()
     """.trimIndent()
 
-    // Se o player expandido do Spotify está aberto (botão play grande embaixo), clica na setinha de
-    // recolher (canto superior esquerdo) e devolve "fechou". Senão devolve "nao".
+    // Se o player expandido está aberto (YouTube Music ou Spotify), recolhe ele e devolve "fechou".
+    // Senão devolve "nao".
     private val JS_FECHAR_PLAYER = """
         (function(){
           try {
+            // YouTube Music: verifica se a página do player expandido está aberta
+            var ytPage = document.querySelector('ytmusic-player-page');
+            if (ytPage && (ytPage.hasAttribute('player-page-open_') || ytPage.getAttribute('player-page-open') !== null)) {
+              var btnMin = document.querySelector('ytmusic-player-bar .toggle-player-page-button') ||
+                           document.querySelector('ytmusic-player-page .collapse-button') ||
+                           document.querySelector('tp-yt-paper-icon-button[aria-label*="Minimizar" i], tp-yt-paper-icon-button[aria-label*="Recolher" i], tp-yt-paper-icon-button[aria-label*="Close" i], button[aria-label*="Minimizar" i], button[aria-label*="Recolher" i]');
+              if (btnMin) { btnMin.click(); return 'fechou'; }
+            }
+
+            // Fallback (Spotify / layout antigo)
             var H = window.innerHeight, W = window.innerWidth, grande = false;
             var bs = document.querySelectorAll('[data-testid="control-button-playpause"],button[aria-label],[role="button"][aria-label]');
             for (var i = 0; i < bs.length; i++) {
