@@ -258,36 +258,17 @@ object SpotifyPlayer {
               };
             }
           } catch (z) {}
-          // FOCO PRESO: depois de tocar num botão (ex.: próxima/anterior), tira o foco e o círculo cinza de hover/ripple.
-          // Não mexe dentro do player expandido (ytmusic-player-page) para não bloquear Letras/Relacionados/Favoritos.
+          // FOCO PRESO: tira apenas o destaque cinza persistente em botões de controle,
+          // mantendo a sensação de toque (ripple) nas linhas de música.
           try {
             var st = document.createElement('style');
             st.textContent =
               '*{-webkit-tap-highlight-color:transparent!important} ' +
               'button:focus,[role="button"]:focus,a:focus{outline:none!important} ' +
               'tp-yt-paper-icon-button:hover,yt-icon-button:hover{background:transparent!important} ' +
-              'tp-yt-paper-ripple{display:none!important}';
+              'ytmusic-player-bar tp-yt-paper-ripple{display:none!important} ' +
+              'ytmusic-responsive-list-item-renderer:active{background:rgba(255,255,255,0.12)!important;transition:background 0.08s ease!important}';
             (document.head || document.documentElement).appendChild(st);
-            // Só depois de tocar em BOTÕES de controle fora das abas do player expandido.
-            document.addEventListener('click', function(ev){
-              try {
-                var alvo = ev.target;
-                if (!alvo || !alvo.closest) return;
-                if (alvo.closest('ytmusic-player-page')) return;
-                if (!alvo.closest('button,tp-yt-paper-icon-button,yt-icon-button')) return;
-                setTimeout(function(){
-                  try {
-                    var a = document.activeElement;
-                    var tag = a && a.tagName ? a.tagName.toLowerCase() : '';
-                    if (a && a !== document.body && tag !== 'input' && tag !== 'textarea' && !a.isContentEditable && a.blur) a.blur();
-                    if (alvo && alvo.dispatchEvent) {
-                      alvo.dispatchEvent(new MouseEvent('mouseleave', {bubbles: true}));
-                      alvo.dispatchEvent(new MouseEvent('mouseout', {bubbles: true}));
-                    }
-                  } catch (e) {}
-                }, 60);
-              } catch (e2) {}
-            }, true);
           } catch (w) {}
           // MINI PLAYER (YouTube Music): tocar no nome da música/artista abria a página do artista.
           // Aqui, tocar no texto do mini player expande o player (como o botão de expandir faria).
@@ -304,9 +285,9 @@ object SpotifyPlayer {
               if (abrir) abrir.click(); else barra.click();
             }, true);
           } catch (v) {}
-          // LISTA DE MÚSICAS (YouTube Music): clicar no nome do artista/álbum na linha da música
-          // abria a página do artista. Agora a linha toda toca a música e abre o player;
-          // dentro do player expandido (ytmusic-player-page), clicar no artista continua normal.
+          // LISTA DE MÚSICAS (YouTube Music): só redireciona se o usuário tocar EXATAMENTE
+          // em cima de um link de artista/álbum fora do player expandido.
+          // Tocar no restante da linha segue o clique nativo do YouTube Music (sem travar).
           try {
             document.addEventListener('click', function(ev){
               var t = ev.target;
@@ -316,16 +297,14 @@ object SpotifyPlayer {
               var row = t.closest('ytmusic-responsive-list-item-renderer');
               if (!row) return;
               var linkArtista = t.closest('a');
-              if (linkArtista) {
-                var href = linkArtista.getAttribute('href') || '';
-                if (href.indexOf('watch') >= 0) return;
-                var playTarget = row.querySelector('a[href*="watch"]') ||
-                                 row.querySelector('ytmusic-play-button-renderer button, ytmusic-play-button-renderer #play-button, ytmusic-play-button-renderer');
-                if (playTarget) {
-                  ev.preventDefault();
-                  ev.stopImmediatePropagation();
-                  playTarget.click();
-                }
+              if (!linkArtista) return;
+              var href = linkArtista.getAttribute('href') || '';
+              if (href.indexOf('channel/') < 0 && href.indexOf('browse/') < 0) return;
+              var playTarget = row.querySelector('ytmusic-play-button-renderer') || row.querySelector('a[href*="watch"]');
+              if (playTarget && playTarget !== linkArtista) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                playTarget.click();
               }
             }, true);
           } catch (rowErr) {}
@@ -1072,7 +1051,7 @@ object SpotifyPlayer {
                       if (document.getElementById('__vltv_adblock')) return;
                       var s = document.createElement('style');
                       s.id = '__vltv_adblock';
-                      s.textContent = 'ytmusic-mealbar-promo-renderer, ytmusic-statement-banner-renderer, ytmusic-banner-promo-renderer, .ytp-ad-module, .ytp-ad-overlay-container, #player-ads, ytd-ad-slot-renderer, ytmusic-player-page .collapse-button { display: none !important; }';
+                      s.textContent = 'ytmusic-mealbar-promo-renderer, ytmusic-statement-banner-renderer, ytmusic-banner-promo-renderer, .ytp-ad-module, .ytp-ad-overlay-container, #player-ads, ytd-ad-slot-renderer { display: none !important; }';
                       document.head.appendChild(s);
                     })();
                     """.trimIndent(),
