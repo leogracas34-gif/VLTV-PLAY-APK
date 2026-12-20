@@ -260,7 +260,7 @@ object TvHomeChrome {
         }
 
         // ── Rodapé (.rodape / .btn-discreto da LG) ──
-        listOf(R.id.tvBtnListas, R.id.tvBtnSair).forEach { id ->
+        listOf(R.id.tvBtnListas, R.id.cardSpotifyHome, R.id.tvBtnSair).forEach { id ->
             val b = a.findViewById<TextView>(id) ?: return@forEach
             b.pxTam(f(24f))
             b.setPadding(i(28f), i(8f), i(28f), i(8f))
