@@ -295,7 +295,7 @@ object SpotifyPlayer {
                   botoes[i].click();
                 }
               }
-            }, 1000);
+            }, 4000);
           } catch (popErr) {}
         })()
     """.trimIndent()
@@ -337,10 +337,11 @@ object SpotifyPlayer {
             if (!t) { var e1 = document.querySelector('[data-testid="context-item-info-title"]'); if (e1) t = e1.innerText; }
             if (!a) { var e2 = document.querySelector('[data-testid="context-item-info-artist"]'); if (e2) a = e2.innerText; }
 
-            // Plano B: acha o player do próprio Spotify pela POSIÇÃO na tela, sem depender de nomes:
-            //  - mini player: bloco fixo na metade de baixo, baixo, com imagem, 2+ textos e botões;
-            //  - player expandido: sobe a partir do botão play grande (100px+).
-            // Dentro dele: título = texto de maior fonte, artista = texto seguinte, capa = maior imagem.
+            // Plano B (só fora do YouTube Music): acha o player do Spotify pela POSIÇÃO na tela.
+            // No YouTube Music, o mediaSession já entrega título, artista e capa sem precisar varrer a página.
+            var ehYoutube = location.hostname.indexOf('youtube') >= 0;
+            var ctl = true;
+            if (!ehYoutube) {
             var H = window.innerHeight, W = window.innerWidth;
             var proprio = function(n){
               var s = '';
@@ -358,7 +359,7 @@ object SpotifyPlayer {
               return out;
             };
             // A busca do "bloco do player" é pesada (percorre a página inteira). Só roda se faltar
-            // título/capa, ou a cada 5 s. Antes rodava toda leitura e travava o som do YouTube Music.
+            // título/capa, ou a cada 5 s.
             var agoraMs = Date.now();
             var pesado = (!t || !art || !V.cT || agoraMs - V.cT > 5000);
             var bloco = null;
@@ -429,8 +430,9 @@ object SpotifyPlayer {
             }
             }
             // O site está mostrando os controles dele quando o mini player ou o player expandido aparece.
-            var ctl = pesado ? !!bloco : !!V.cC;
+            ctl = pesado ? !!bloco : !!V.cC;
             if (pesado) { V.cT = agoraMs; V.cC = ctl; }
+            }
             return JSON.stringify({t: t || '', c: ctl, a: a || '', p: tocando, m: temMidia, f: terminou,
                                    pos: Math.round(pos), dur: Math.round(dur), art: art});
           } catch (err) { return '{}'; }
