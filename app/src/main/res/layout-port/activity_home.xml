@@ -341,7 +341,7 @@
                 android:layout_marginTop="12dp"
                 android:orientation="horizontal"
                 android:gravity="center"
-                android:background="@drawable/bg_quick_actions_panel"
+                android:background="@drawable/bg_youtube_music_botao"
                 android:clickable="true"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackground">
@@ -351,8 +351,8 @@
                     android:layout_height="28dp"
                     android:adjustViewBounds="true"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/ic_spotify"
-                    android:contentDescription="Spotify"/>
+                    android:src="@drawable/ic_youtube_music"
+                    android:contentDescription="YouTube Music"/>
 
                 <!-- Alto-falante animado: aparece só quando o Spotify está tocando (HomeActivity liga/desliga). -->
                 <FrameLayout
