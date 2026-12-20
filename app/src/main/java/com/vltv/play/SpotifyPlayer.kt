@@ -162,12 +162,14 @@ object SpotifyPlayer {
               window.fetch = function(input, init){
                 var url = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
                 var p = origFetch.apply(this, arguments);
-                if (url.indexOf('/youtubei/v1/player') >= 0 || url.indexOf('/youtubei/v1/next') >= 0) {
+                if (url.indexOf('/youtubei/v1/player') >= 0) {
                   return p.then(function(resp){
                     try {
                       var ct = resp.headers && resp.headers.get ? (resp.headers.get('content-type') || '') : '';
                       if (ct && ct.indexOf('json') < 0) return resp;
-                      return resp.clone().json().then(function(data){
+                      return resp.clone().text().then(function(txt){
+                        if (txt.indexOf('adPlacements') < 0 && txt.indexOf('playerAds') < 0 && txt.indexOf('adSlots') < 0) return resp;
+                        var data = JSON.parse(txt);
                         if (!limparAnuncios(data)) return resp;
                         return new Response(JSON.stringify(data), {
                           status: resp.status,
@@ -190,7 +192,7 @@ object SpotifyPlayer {
             XMLHttpRequest.prototype.send = function(){
               var xhr = this;
               var u = xhr.__vltv_url || '';
-              if (u.indexOf('/youtubei/v1/player') >= 0 || u.indexOf('/youtubei/v1/next') >= 0) {
+              if (u.indexOf('/youtubei/v1/player') >= 0) {
                 xhr.addEventListener('readystatechange', function(){
                   if (xhr.readyState === 4 && xhr.responseText) {
                     try {
@@ -314,9 +316,9 @@ object SpotifyPlayer {
           // Fecha pop-ups promocionais ("Agora não" / "no thanks" / "dispensar") sem mexer no <video>.
           try {
             setInterval(function(){
-              var botoes = document.querySelectorAll('button, yt-button-renderer');
+              var botoes = document.querySelectorAll('ytmusic-popup-container button, ytmusic-popup-container yt-button-renderer, ytmusic-mealbar-promo-renderer button, ytmusic-mealbar-promo-renderer yt-button-renderer, tp-yt-paper-dialog button, tp-yt-paper-dialog yt-button-renderer');
               for (var i = 0; i < botoes.length; i++) {
-                var txt = (botoes[i].innerText || '').trim().toLowerCase();
+                var txt = (botoes[i].textContent || '').trim().toLowerCase();
                 if (txt === 'agora não' || txt === 'no thanks' || txt === 'dispensar') {
                   botoes[i].click();
                 }
@@ -979,12 +981,10 @@ object SpotifyPlayer {
         s.databaseEnabled = true
         s.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
         s.mediaPlaybackRequiresUserGesture = false
-        s.setSupportZoom(true)
-        s.builtInZoomControls = true
+        s.setSupportZoom(false)
+        s.builtInZoomControls = false
         s.displayZoomControls = false
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            s.offscreenPreRaster = true
-        }
+        // offscreenPreRaster desligado: desenhar fora da tela pesava a thread de toque no YouTube Music.
         aplicarModo(wv)
 
         val cookies = CookieManager.getInstance()
