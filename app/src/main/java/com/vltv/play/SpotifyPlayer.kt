@@ -724,8 +724,10 @@ object SpotifyPlayer {
 
         var wv = webView
         if (wv == null) {
-            // Sempre modo celular (o modo PC foi desativado), mesmo que tenha ficado salvo antes.
-            modoPc = false
+            // Celular: sempre modo celular (o botão de modo foi desativado). TV: site de computador,
+            // que é mais adequado para tela grande e controle remoto.
+            modoPc = (activity.getSystemService(Context.UI_MODE_SERVICE) as? android.app.UiModeManager)
+             ?.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
             val troca = MutableContextWrapper(activity)
             contextoTroca = troca
             wv = WebView(troca)
