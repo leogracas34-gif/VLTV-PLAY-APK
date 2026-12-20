@@ -76,7 +76,9 @@ class SpotifyActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnSpotifyProxima).setOnClickListener { SpotifyPlayer.comando(SpotifyPlayer.CMD_AVANCAR) }
         btnPlay.setOnClickListener { SpotifyPlayer.comando(SpotifyPlayer.CMD_PLAY_PAUSE) }
 
-        findViewById<View>(R.id.btnSpotifyVoltar).setOnClickListener { finish() }
+        findViewById<View>(R.id.btnSpotifyVoltar).setOnClickListener {
+            onBackPressedDispatcher.onBackPressed()
+        }
 
         // Segurar o dedo no título do topo mostra o diagnóstico (últimos comandos recebidos).
         tvStatus.setOnLongClickListener {
@@ -137,7 +139,8 @@ class SpotifyActivity : AppCompatActivity() {
             wv,
             FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         )
-        SpotifyPlayer.prepararParaTela(wv, true)
+        // Sem forçar INVISIBLE/VISIBLE na abertura normal (evita piscar tela preta ao abrir).
+        SpotifyPlayer.prepararParaTela(wv, false)
         atualizarTextoModo()
         mostrarMusica(SpotifyPlayer.titulo, SpotifyPlayer.artista)
         mostrarIconePlay(SpotifyPlayer.tocando)
