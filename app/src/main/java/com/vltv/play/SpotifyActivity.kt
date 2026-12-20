@@ -141,6 +141,8 @@ class SpotifyActivity : AppCompatActivity() {
         )
         // Sem forçar INVISIBLE/VISIBLE na abertura normal (evita piscar tela preta ao abrir).
         SpotifyPlayer.prepararParaTela(wv, false)
+        // Se o player expandido ficou aberto antes de sair do app, minimiza para abrir na Home do YouTube Music.
+        wv.post { SpotifyPlayer.recolherPlayerExpandido { } }
         atualizarTextoModo()
         mostrarMusica(SpotifyPlayer.titulo, SpotifyPlayer.artista)
         mostrarIconePlay(SpotifyPlayer.tocando)
