@@ -1,20 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- ✅ TESTE: tela do Spotify (WebView). Barra fina no topo com a música atual e o botão de sair. -->
+<!-- ✅ TESTE: tela do YouTube Music (barra do topo oculta, respeitando relógio e bateria). -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/spotifyRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#121212"
+    android:background="#000000"
+    android:fitsSystemWindows="true"
     android:orientation="vertical">
 
+    <!-- Barra superior oculta para a página do YouTube Music ocupar todo o espaço abaixo da barra de status -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="44dp"
         android:background="#000000"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingEnd="4dp">
+        android:paddingEnd="4dp"
+        android:visibility="gone">
 
         <TextView
             android:id="@+id/btnSpotifyVoltar"
@@ -39,7 +42,7 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Spotify (teste)"
+            android:text="YouTube Music"
             android:textColor="#FFFFFF"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -81,7 +84,7 @@
         android:layout_height="0dp"
         android:layout_weight="1" />
 
-    <!-- Controles nativos: sempre visíveis, mesmo quando o Spotify esconde os dele (tela pequena). -->
+    <!-- Controles nativos: ocultos por padrão. -->
     <LinearLayout
         android:id="@+id/barraControlesSpotify"
         android:layout_width="match_parent"
