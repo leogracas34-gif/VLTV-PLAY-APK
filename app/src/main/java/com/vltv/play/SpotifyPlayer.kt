@@ -6,6 +6,7 @@ import android.app.Application
 import android.content.Context
 import android.content.MutableContextWrapper
 import android.media.AudioManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -163,6 +164,8 @@ object SpotifyPlayer {
                 if (url.indexOf('/youtubei/v1/player') >= 0 || url.indexOf('/youtubei/v1/next') >= 0) {
                   return p.then(function(resp){
                     try {
+                      var ct = resp.headers && resp.headers.get ? (resp.headers.get('content-type') || '') : '';
+                      if (ct && ct.indexOf('json') < 0) return resp;
                       return resp.clone().json().then(function(data){
                         limparAnuncios(data);
                         return new Response(JSON.stringify(data), {
@@ -202,6 +205,31 @@ object SpotifyPlayer {
               return origSend.apply(this, arguments);
             };
           } catch (adIntErr) {}
+          // PRÉ-CARREGAMENTO DE IMAGENS/CONTEÚDOS AO ROLAR (YouTube Music)
+          try {
+            var vltvImgsPre = {};
+            window.__vltvPreload = function(){
+              try {
+                var imgs = document.querySelectorAll('img');
+                var feitas = 0;
+                for (var i = 0; i < imgs.length && feitas < 40; i++) {
+                  var im = imgs[i];
+                  if (im.getAttribute('loading') === 'lazy') im.setAttribute('loading', 'eager');
+                  im.setAttribute('decoding', 'async');
+                  var src = im.getAttribute('data-src') || im.getAttribute('data-thumb') || im.currentSrc || im.src || '';
+                  if (src && src.indexOf('http') === 0 && !vltvImgsPre[src]) {
+                    vltvImgsPre[src] = 1;
+                    var pre = new Image();
+                    pre.decoding = 'async';
+                    pre.src = src;
+                    feitas++;
+                  }
+                }
+              } catch (pe) {}
+            };
+            setTimeout(window.__vltvPreload, 1500);
+            setInterval(window.__vltvPreload, 4000);
+          } catch (preErr) {}
           // TOPO IMEDIATO: assim que o Spotify troca de página (pushState), segura a rolagem em zero
           // a cada quadro, por até 1,5 s, até o usuário encostar na tela. A nova página já nasce no topo.
           try {
@@ -364,6 +392,9 @@ object SpotifyPlayer {
             }
             if (!t) { var e1 = document.querySelector('[data-testid="context-item-info-title"]'); if (e1) t = e1.innerText; }
             if (!a) { var e2 = document.querySelector('[data-testid="context-item-info-artist"]'); if (e2) a = e2.innerText; }
+            if (!t) { var ytT = document.querySelector('ytmusic-player-bar .title'); if (ytT) t = (ytT.innerText || '').trim(); }
+            if (!a) { var ytA = document.querySelector('ytmusic-player-bar .byline'); if (ytA) a = (ytA.innerText || '').split('•')[0].trim(); }
+            if (!art) { var ytI = document.querySelector('ytmusic-player-bar img.image'); if (ytI && (ytI.currentSrc || ytI.src)) art = ytI.currentSrc || ytI.src; }
 
             // Plano B (só fora do YouTube Music): acha o player do Spotify pela POSIÇÃO na tela.
             // No YouTube Music, o mediaSession já entrega título, artista e capa sem precisar varrer a página.
@@ -785,7 +816,7 @@ object SpotifyPlayer {
             // Celular: sempre modo celular (o botão de modo foi desativado). TV: site de computador,
             // que é mais adequado para tela grande e controle remoto.
             modoPc = (activity.getSystemService(Context.UI_MODE_SERVICE) as? android.app.UiModeManager)
-             ?.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
+                ?.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
             val troca = MutableContextWrapper(activity)
             contextoTroca = troca
             wv = WebView(troca)
@@ -819,7 +850,7 @@ object SpotifyPlayer {
         wv.postDelayed({
             wv.requestLayout()
             wv.invalidate()
-            wv.evaluateJavascript("window.dispatchEvent(new Event('resize'));", null)
+            wv.evaluateJavascript("window.dispatchEvent(new Event('resize')); if (window.__vltvPreload) window.__vltvPreload();", null)
         }, 250L)
         // Segundo empurrão: ao desdobrar o aparelho a primeira tentativa às vezes chega cedo demais.
         // Só ao dobrar/desdobrar: trocar a visibilidade à toa ao voltar para o app fazia o som falhar.
@@ -952,6 +983,9 @@ object SpotifyPlayer {
         s.setSupportZoom(true)
         s.builtInZoomControls = true
         s.displayZoomControls = false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            s.offscreenPreRaster = true
+        }
         aplicarModo(wv)
 
         val cookies = CookieManager.getInstance()
@@ -1009,6 +1043,7 @@ object SpotifyPlayer {
                 view.evaluateJavascript(
                     """
                     (function(){
+                      if (window.__vltvPreload) window.__vltvPreload();
                       if (document.getElementById('__vltv_adblock')) return;
                       var s = document.createElement('style');
                       s.id = '__vltv_adblock';
