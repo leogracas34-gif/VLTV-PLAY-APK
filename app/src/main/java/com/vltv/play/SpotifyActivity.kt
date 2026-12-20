@@ -122,11 +122,9 @@ class SpotifyActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                // 1º: se o player expandido está aberto, só recolhe ele.
-                // 2º: se já está minimizado, sai da tela direto (finish) sem voltar no histórico da WebView,
-                // evitando que o YouTube Music reabra o player em tela cheia.
+                // 1º: se o player expandido está aberto, só minimiza e continua na tela atual.
                 SpotifyPlayer.recolherPlayerExpandido { recolheu ->
-                    if (!recolheu) finish()
+                    if (!recolheu) voltarInteligente()
                 }
             }
         })
@@ -143,6 +141,41 @@ class SpotifyActivity : AppCompatActivity() {
         atualizarTextoModo()
         mostrarMusica(SpotifyPlayer.titulo, SpotifyPlayer.artista)
         mostrarIconePlay(SpotifyPlayer.tocando)
+    }
+
+    private fun caminhoDe(url: String?): String =
+        (url ?: "").substringBefore('#').substringBefore('?').trimEnd('/')
+
+    private fun ehBusca(caminho: String) = caminho.contains("/search")
+
+    private fun ehPlayerExpandido(url: String?): Boolean =
+        (url ?: "").contains("/watch")
+
+    // Volta pelas telas internas (playlists, artista, etc.) pulando entradas repetidas e
+    // ignorando "/watch" (player expandido) para não reabrir a tela cheia.
+    // Quando chega na tela inicial da música, sai com finish().
+    private fun voltarInteligente() {
+        val wv = SpotifyPlayer.atual()
+        val lista = wv?.copyBackForwardList()
+        if (wv == null || lista == null || lista.currentIndex <= 0) {
+            finish()
+            return
+        }
+        val atual = caminhoDe(lista.currentItem?.url)
+        // Se já está na raiz (tela Home do YouTube Music), sai da aba de música.
+        if (atual == "https://music.youtube.com" || atual == "https://music.youtube.com/") {
+            finish()
+            return
+        }
+        var i = lista.currentIndex - 1
+        while (i >= 0) {
+            val urlItem = lista.getItemAtIndex(i)?.url
+            val c = caminhoDe(urlItem)
+            val repetida = c == atual || (ehBusca(c) && ehBusca(atual)) || ehPlayerExpandido(urlItem)
+            if (!repetida) break
+            i--
+        }
+        if (i >= 0) wv.goBackOrForward(i - lista.currentIndex) else finish()
     }
 
     private fun aplicarBarra(controlesDoSite: Boolean) {
