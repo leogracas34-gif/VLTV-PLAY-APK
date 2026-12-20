@@ -123,8 +123,10 @@ class SpotifyActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 // 1º: se o player expandido está aberto, só recolhe ele.
+                // 2º: se já está minimizado, sai da tela direto (finish) sem voltar no histórico da WebView,
+                // evitando que o YouTube Music reabra o player em tela cheia.
                 SpotifyPlayer.recolherPlayerExpandido { recolheu ->
-                    if (!recolheu) voltarInteligente()
+                    if (!recolheu) finish()
                 }
             }
         })
@@ -141,31 +143,6 @@ class SpotifyActivity : AppCompatActivity() {
         atualizarTextoModo()
         mostrarMusica(SpotifyPlayer.titulo, SpotifyPlayer.artista)
         mostrarIconePlay(SpotifyPlayer.tocando)
-    }
-
-    private fun caminhoDe(url: String?): String =
-        (url ?: "").substringBefore('#').substringBefore('?').trimEnd('/')
-
-    private fun ehBusca(caminho: String) = caminho.contains("/search")
-
-    // O Spotify cria uma entrada de histórico a cada letra digitada na busca e a cada tela. Em vez de
-    // voltar uma por uma (5, 7 toques...), pula as entradas repetidas e vai para a tela realmente anterior.
-    private fun voltarInteligente() {
-        val wv = SpotifyPlayer.atual()
-        val lista = wv?.copyBackForwardList()
-        if (wv == null || lista == null || lista.currentIndex <= 0) {
-            finish()
-            return
-        }
-        val atual = caminhoDe(lista.currentItem?.url)
-        var i = lista.currentIndex - 1
-        while (i >= 0) {
-            val c = caminhoDe(lista.getItemAtIndex(i)?.url)
-            val repetida = c == atual || (ehBusca(c) && ehBusca(atual))
-            if (!repetida) break
-            i--
-        }
-        if (i >= 0) wv.goBackOrForward(i - lista.currentIndex) else finish()
     }
 
     private fun aplicarBarra(controlesDoSite: Boolean) {
