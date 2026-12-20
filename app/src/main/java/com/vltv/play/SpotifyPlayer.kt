@@ -242,12 +242,16 @@ object SpotifyPlayer {
               };
             }
           } catch (z) {}
-          // FOCO PRESO: depois de tocar num botão (ex.: próxima), tira o foco/realce para ele não ficar "marcado".
+          // FOCO PRESO: depois de tocar num botão (ex.: próxima/anterior), tira o foco e o círculo cinza de hover/ripple.
           try {
             var st = document.createElement('style');
-            st.textContent = '*{-webkit-tap-highlight-color:transparent!important} button:focus,[role="button"]:focus,a:focus{outline:none!important}';
+            st.textContent =
+              '*{-webkit-tap-highlight-color:transparent!important} ' +
+              'button:focus,[role="button"]:focus,a:focus{outline:none!important} ' +
+              'tp-yt-paper-icon-button:hover,yt-icon-button:hover{background:transparent!important} ' +
+              'tp-yt-paper-ripple{display:none!important}';
             (document.head || document.documentElement).appendChild(st);
-            // Só depois de tocar em BOTÕES (ex.: próxima): tira o foco. Não mexe em toques em músicas/listas.
+            // Só depois de tocar em BOTÕES (ex.: próxima/anterior): tira o foco e limpa o estado de hover.
             document.addEventListener('click', function(ev){
               try {
                 var alvo = ev.target;
@@ -257,6 +261,10 @@ object SpotifyPlayer {
                     var a = document.activeElement;
                     var tag = a && a.tagName ? a.tagName.toLowerCase() : '';
                     if (a && a !== document.body && tag !== 'input' && tag !== 'textarea' && !a.isContentEditable && a.blur) a.blur();
+                    if (alvo && alvo.dispatchEvent) {
+                      alvo.dispatchEvent(new MouseEvent('mouseleave', {bubbles: true}));
+                      alvo.dispatchEvent(new MouseEvent('mouseout', {bubbles: true}));
+                    }
                   } catch (e) {}
                 }, 60);
               } catch (e2) {}
