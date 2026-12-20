@@ -264,7 +264,9 @@ object SpotifyPlayer {
               'button:focus,[role="button"]:focus,a:focus{outline:none!important} ' +
               'tp-yt-paper-icon-button:hover,yt-icon-button:hover{background:transparent!important} ' +
               'ytmusic-player-bar tp-yt-paper-ripple,ytmusic-player-page tp-yt-paper-ripple{display:none!important} ' +
-              'ytmusic-responsive-list-item-renderer:active{background:rgba(255,255,255,0.16)!important;}';
+              'ytmusic-responsive-list-item-renderer:active{background:rgba(255,255,255,0.16)!important;} ' +
+              'ytmusic-player-bar tp-yt-paper-icon-button,ytmusic-player-page tp-yt-paper-icon-button,ytmusic-player-bar yt-icon-button,ytmusic-player-page yt-icon-button,ytmusic-player-bar button,ytmusic-player-page button{border-radius:50%!important;} ' +
+              'tp-yt-paper-icon-button:focus,yt-icon-button:focus,ytmusic-player-bar button:focus,ytmusic-player-page button:focus{outline:none!important;box-shadow:none!important;}';
             (document.head || document.documentElement).appendChild(st);
           } catch (w) {}
           // MINI PLAYER (YouTube Music): tocar no nome da música/artista abria a página do artista.
@@ -514,13 +516,17 @@ object SpotifyPlayer {
     private val JS_FECHAR_PLAYER = """
         (function(){
           try {
-            // YouTube Music: verifica se a página do player expandido está aberta
+            // YouTube Music: o player expandido só conta como aberto se o endereço for /watch
+            // E a página do player estiver mesmo ocupando a tela. Antes, qualquer sinal bastava e o
+            // botão voltar ficava preso na tela inicial, "fechando" um player que já estava fechado.
             var ytPage = document.querySelector('ytmusic-player-page');
-            var aberta = ytPage && (
-              ytPage.hasAttribute('player-page-open_') ||
-              ytPage.getAttribute('player-page-open') !== null ||
-              (ytPage.getBoundingClientRect && ytPage.getBoundingClientRect().top < 80 && ytPage.getBoundingClientRect().height > 300)
-            );
+            var ehYt = location.hostname.indexOf('youtube') >= 0;
+            var aberta = false;
+            if (ytPage && location.pathname.indexOf('/watch') === 0 && ytPage.getBoundingClientRect) {
+              var rp = ytPage.getBoundingClientRect();
+              aberta = rp.top < 80 && rp.height > 300 && rp.bottom > window.innerHeight * 0.5;
+            }
+            if (ehYt && !aberta) return 'nao';
             if (aberta) {
               var btnMin = document.querySelector('ytmusic-player-page .collapse-button') ||
                            document.querySelector('ytmusic-player-bar .toggle-player-page-button') ||
@@ -528,6 +534,7 @@ object SpotifyPlayer {
               if (btnMin) { btnMin.click(); return 'fechou'; }
             }
 
+            if (ehYt) return 'nao';
             // Fallback (Spotify / layout antigo)
             var H = window.innerHeight, W = window.innerWidth, grande = false;
             var bs = document.querySelectorAll('[data-testid="control-button-playpause"],button[aria-label],[role="button"][aria-label]');
@@ -550,10 +557,22 @@ object SpotifyPlayer {
     """.trimIndent()
 
     /** Voltar: se o player expandido está aberto, recolhe ele (callback true); senão callback false. */
-    fun recolherPlayerExpandido(aoTerminar: (Boolean) -> Unit) {
+    private var ultimoFechou = 0L
+
+    fun recolherPlayerExpandido(comoVoltar: Boolean = false, aoTerminar: (Boolean) -> Unit) {
         val wv = webView
         if (wv == null) { aoTerminar(false); return }
-        wv.evaluateJavascript(JS_FECHAR_PLAYER) { r -> aoTerminar((r ?: "").contains("fechou")) }
+        wv.evaluateJavascript(JS_FECHAR_PLAYER) { r ->
+            var fechou = (r ?: "").contains("fechou")
+            if (comoVoltar && fechou) {
+                // Segurança: se "fechou" de novo em menos de 2,5 s, o player não fechou de verdade;
+                // deixa o voltar seguir para a tela anterior (nunca prende o usuário na música).
+                val agora = System.currentTimeMillis()
+                if (agora - ultimoFechou < 2500L) fechou = false
+                ultimoFechou = if (fechou) agora else 0L
+            }
+            aoTerminar(fechou)
+        }
     }
 
     // Clica num botão pelo nome (aria-label). Usado quando o Spotify não registrou o comando.
@@ -940,6 +959,54 @@ object SpotifyPlayer {
         val wv = webView ?: return
         wv.evaluateJavascript(jsBuscar(ms.coerceAtLeast(0L)), null)
         handler.postDelayed({ lerEstado() }, 600L)
+    }
+
+    // O vídeo do YouTube Music pausa sozinho com a tela bloqueada (o Chrome suspende vídeo em segundo plano).
+    // Ao sair da tela, se estiver em modo vídeo, troca para o modo música (que continua tocando) e
+    // lembra disso; ao voltar, devolve para o vídeo.
+    private val JS_PARA_AUDIO = """
+        (function(){
+          try {
+            var v = document.querySelector('video');
+            var emVideo = !!(v && v.videoWidth > 0);
+            if (!emVideo) return 'ja-audio';
+            var b = document.querySelector('ytmusic-av-toggle .song-button') || document.querySelector('.song-button');
+            if (!b) return 'sem-botao';
+            window.__vltvEraVideo = true;
+            b.click();
+            return 'audio';
+          } catch (e) { return 'erro'; }
+        })()
+    """.trimIndent()
+
+    private val JS_VOLTAR_VIDEO = """
+        (function(){
+          try {
+            if (!window.__vltvEraVideo) return 'nada';
+            window.__vltvEraVideo = false;
+            var b = document.querySelector('ytmusic-av-toggle .video-button') || document.querySelector('.video-button');
+            if (!b) return 'sem-botao';
+            b.click();
+            return 'video';
+          } catch (e) { return 'erro'; }
+        })()
+    """.trimIndent()
+
+    /** A tela de música saiu da frente (bloqueio, voltar para o VLTV): vídeo vira música para não pausar. */
+    fun aoSairDaTela() {
+        val wv = webView ?: return
+        wv.evaluateJavascript(JS_PARA_AUDIO) { r ->
+            log("saiu da tela: modo -> " + (r ?: "null").trim('"'))
+            if ((r ?: "").trim('"') == "audio" && querTocar) {
+                handler.postDelayed({ if (querTocar && !telaAberta) webView?.evaluateJavascript(JS_TOCAR, null) }, 1500L)
+            }
+        }
+    }
+
+    /** A tela de música voltou: se estava em vídeo antes de sair, volta para o vídeo. */
+    fun aoVoltarParaTela() {
+        val wv = webView ?: return
+        wv.evaluateJavascript(JS_VOLTAR_VIDEO) { r -> log("voltou à tela: modo -> " + (r ?: "null").trim('"')) }
     }
 
     /** Pausa o Spotify e desliga a retomada automática (usado quando um filme/série/canal vai começar). */

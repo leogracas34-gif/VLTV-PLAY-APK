@@ -125,7 +125,7 @@ class SpotifyActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 // 1º: se o player expandido está aberto, só minimiza e continua na tela atual.
-                SpotifyPlayer.recolherPlayerExpandido { recolheu ->
+                SpotifyPlayer.recolherPlayerExpandido(true) { recolheu ->
                     if (!recolheu) voltarInteligente()
                 }
             }
@@ -212,6 +212,7 @@ class SpotifyActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         SpotifyPlayer.telaAberta = true
+        SpotifyPlayer.aoVoltarParaTela()
     }
 
     // Dobrar/desdobrar o aparelho ou bloquear/desbloquear faz a WebView perder a imagem (tela preta).
@@ -241,6 +242,7 @@ class SpotifyActivity : AppCompatActivity() {
         SpotifyPlayer.telaAberta = false
         super.onStop()
         SpotifyPlayer.salvarCookies()
+        SpotifyPlayer.aoSairDaTela()
     }
 
     override fun onDestroy() {
