@@ -687,6 +687,10 @@ object SpotifyPlayer {
     private var querTocar = false
     private var tentativasRetomar = 0
 
+    /** Indica se a primeira carga da página já ficou visível (evita mostrar tela preta). */
+    var paginaPronta = false
+        private set
+
     var titulo = ""
         private set
     var artista = ""
@@ -727,6 +731,9 @@ object SpotifyPlayer {
     /** Chamado se o motor da WebView cair; a tela pede uma nova. */
     var aoReiniciar: (() -> Unit)? = null
 
+    /** Chamado quando a página começa/termina de ficar visível (para esconder indicador de carregamento). */
+    var aoCarregarPagina: ((Boolean) -> Unit)? = null
+
     fun atual(): WebView? = webView
 
     // ── Diagnóstico: últimas ações (botões da notificação / tela de bloqueio / barra do app) ────
@@ -750,6 +757,17 @@ object SpotifyPlayer {
             val espera = if (telaAberta) INTERVALO_TELA_ABERTA_MS else INTERVALO_TELA_FECHADA_MS
             handler.postDelayed(this, espera)
         }
+    }
+
+    /**
+     * Pré-carrega a WebView do YouTube Music em segundo plano (chamado na Home do VLTV Play).
+     * Assim, quando o usuário clicar no botão de música, a tela Home já abre instantaneamente.
+     */
+    fun preCarregar(activity: Activity) {
+        if (desativadoMensagem != null || webView != null) return
+        if (activity.isFinishing || activity.isDestroyed) return
+        obter(activity)
+        hospedar(activity)
     }
 
     /**
@@ -778,6 +796,7 @@ object SpotifyPlayer {
             SpotifyService.iniciar(app)
             handler.removeCallbacks(leitor)
             handler.postDelayed(leitor, INTERVALO_TELA_ABERTA_MS)
+            paginaPronta = false
             wv.loadUrl(URL_INICIAL)
         }
 
@@ -833,6 +852,7 @@ object SpotifyPlayer {
         }
         webView = null
         contextoTroca = null
+        paginaPronta = false
         titulo = ""
         artista = ""
         tocando = false
@@ -910,6 +930,8 @@ object SpotifyPlayer {
         aplicacao?.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             ?.edit()?.putBoolean(PREF_MODO_PC, modoPc)?.apply()
         aplicarModo(wv)
+        paginaPronta = false
+        aoCarregarPagina?.invoke(false)
         wv.loadUrl(URL_INICIAL)
     }
 
@@ -920,10 +942,12 @@ object SpotifyPlayer {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun configurar(wv: WebView) {
+        wv.setBackgroundColor(android.graphics.Color.parseColor("#0F0F0F"))
         val s = wv.settings
         s.javaScriptEnabled = true
         s.domStorageEnabled = true
         s.databaseEnabled = true
+        s.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
         s.mediaPlaybackRequiresUserGesture = false
         s.setSupportZoom(true)
         s.builtInZoomControls = true
@@ -975,6 +999,8 @@ object SpotifyPlayer {
             override fun onPageCommitVisible(view: WebView, url: String?) {
                 super.onPageCommitVisible(view, url)
                 view.evaluateJavascript(JS_GANCHO, null)
+                paginaPronta = true
+                aoCarregarPagina?.invoke(true)
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
@@ -992,6 +1018,8 @@ object SpotifyPlayer {
                     """.trimIndent(),
                     null
                 )
+                paginaPronta = true
+                aoCarregarPagina?.invoke(true)
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
