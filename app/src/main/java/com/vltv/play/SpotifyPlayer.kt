@@ -162,7 +162,7 @@ object SpotifyPlayer {
               window.fetch = function(input, init){
                 var url = (typeof input === 'string') ? input : (input && input.url ? input.url : '');
                 var p = origFetch.apply(this, arguments);
-                if (url.indexOf('/youtubei/v1/player') >= 0) {
+                if (url.indexOf('/youtubei/v1/player') >= 0 || url.indexOf('/youtubei/v1/next') >= 0) {
                   return p.then(function(resp){
                     try {
                       var ct = resp.headers && resp.headers.get ? (resp.headers.get('content-type') || '') : '';
@@ -192,7 +192,7 @@ object SpotifyPlayer {
             XMLHttpRequest.prototype.send = function(){
               var xhr = this;
               var u = xhr.__vltv_url || '';
-              if (u.indexOf('/youtubei/v1/player') >= 0) {
+              if (u.indexOf('/youtubei/v1/player') >= 0 || u.indexOf('/youtubei/v1/next') >= 0) {
                 xhr.addEventListener('readystatechange', function(){
                   if (xhr.readyState === 4 && xhr.responseText) {
                     try {
@@ -265,6 +265,8 @@ object SpotifyPlayer {
               'tp-yt-paper-icon-button:hover,yt-icon-button:hover{background:transparent!important} ' +
               'ytmusic-player-bar tp-yt-paper-ripple,ytmusic-player-page tp-yt-paper-ripple{display:none!important} ' +
               'ytmusic-responsive-list-item-renderer:active{background:rgba(255,255,255,0.16)!important;} ' +
+              'video::-webkit-media-controls,video::-webkit-media-controls-overlay-play-button,video::-webkit-media-controls-panel,video::-webkit-media-controls-start-playback-button{display:none!important;-webkit-appearance:none!important;opacity:0!important;} ' +
+              '.ytp-large-play-button,.ytp-spinner,.ytp-cued-thumbnail-overlay,.ytp-ad-player-overlay,.ytp-ad-image-overlay{display:none!important;} ' +
               'ytmusic-player-bar tp-yt-paper-icon-button,ytmusic-player-page tp-yt-paper-icon-button,ytmusic-player-bar yt-icon-button,ytmusic-player-page yt-icon-button,ytmusic-player-bar button,ytmusic-player-page button{border-radius:50%!important;} ' +
               'tp-yt-paper-icon-button:focus,yt-icon-button:focus,ytmusic-player-bar button:focus,ytmusic-player-page button:focus{outline:none!important;box-shadow:none!important;}';
             (document.head || document.documentElement).appendChild(st);
@@ -1077,6 +1079,14 @@ object SpotifyPlayer {
         }
 
         wv.webChromeClient = object : WebChromeClient() {
+            // A WebView desenha um "play" sobre fundo cinza em todo vídeo que ainda não carregou
+            // (ao passar de música, nas buscas, etc.). Devolvendo uma imagem transparente, some.
+            private val posterVazio: android.graphics.Bitmap by lazy {
+                android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888)
+            }
+
+            override fun getDefaultVideoPoster(): android.graphics.Bitmap? = posterVazio
+
             // O Spotify toca conteúdo protegido (DRM Widevine). A WebView só libera isso se a gente
             // aceitar esta permissão aqui.
             override fun onPermissionRequest(request: PermissionRequest) {
