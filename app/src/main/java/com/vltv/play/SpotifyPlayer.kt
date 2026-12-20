@@ -961,54 +961,6 @@ object SpotifyPlayer {
         handler.postDelayed({ lerEstado() }, 600L)
     }
 
-    // O vídeo do YouTube Music pausa sozinho com a tela bloqueada (o Chrome suspende vídeo em segundo plano).
-    // Ao sair da tela, se estiver em modo vídeo, troca para o modo música (que continua tocando) e
-    // lembra disso; ao voltar, devolve para o vídeo.
-    private val JS_PARA_AUDIO = """
-        (function(){
-          try {
-            var v = document.querySelector('video');
-            var emVideo = !!(v && v.videoWidth > 0);
-            if (!emVideo) return 'ja-audio';
-            var b = document.querySelector('ytmusic-av-toggle .song-button') || document.querySelector('.song-button');
-            if (!b) return 'sem-botao';
-            window.__vltvEraVideo = true;
-            b.click();
-            return 'audio';
-          } catch (e) { return 'erro'; }
-        })()
-    """.trimIndent()
-
-    private val JS_VOLTAR_VIDEO = """
-        (function(){
-          try {
-            if (!window.__vltvEraVideo) return 'nada';
-            window.__vltvEraVideo = false;
-            var b = document.querySelector('ytmusic-av-toggle .video-button') || document.querySelector('.video-button');
-            if (!b) return 'sem-botao';
-            b.click();
-            return 'video';
-          } catch (e) { return 'erro'; }
-        })()
-    """.trimIndent()
-
-    /** A tela de música saiu da frente (bloqueio, voltar para o VLTV): vídeo vira música para não pausar. */
-    fun aoSairDaTela() {
-        val wv = webView ?: return
-        wv.evaluateJavascript(JS_PARA_AUDIO) { r ->
-            log("saiu da tela: modo -> " + (r ?: "null").trim('"'))
-            if ((r ?: "").trim('"') == "audio" && querTocar) {
-                handler.postDelayed({ if (querTocar && !telaAberta) webView?.evaluateJavascript(JS_TOCAR, null) }, 1500L)
-            }
-        }
-    }
-
-    /** A tela de música voltou: se estava em vídeo antes de sair, volta para o vídeo. */
-    fun aoVoltarParaTela() {
-        val wv = webView ?: return
-        wv.evaluateJavascript(JS_VOLTAR_VIDEO) { r -> log("voltou à tela: modo -> " + (r ?: "null").trim('"')) }
-    }
-
     /** Pausa o Spotify e desliga a retomada automática (usado quando um filme/série/canal vai começar). */
     fun pausarSeTocando() {
         querTocar = false
