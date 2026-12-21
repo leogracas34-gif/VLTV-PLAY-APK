@@ -106,7 +106,6 @@ class SpotifyActivity : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.navInicio).setOnClickListener { navegar(false) }
-        findViewById<View>(R.id.navExplorar).setOnClickListener { navegar(true) }
         SpotifyPlayer.aoMudarPagina = { url -> runOnUiThread { marcarNav(url) } }
         marcarNav(SpotifyPlayer.urlAtual())
 
@@ -167,7 +166,6 @@ class SpotifyActivity : AppCompatActivity() {
         val caminho = (url ?: "").substringAfter("://").substringAfter('/', "")
             .substringBefore('#').substringBefore('?').trimEnd('/')
         pintarNav(R.id.navInicio, caminho.isEmpty())
-        pintarNav(R.id.navExplorar, caminho.startsWith("explore"))
     }
 
     // Botão vermelho com letra branca = página atual; cinza com letra branca = o outro.

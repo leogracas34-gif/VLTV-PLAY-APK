@@ -401,7 +401,7 @@ class HomeActivity : AppCompatActivity() {
                 if (!isFinishing && !isDestroyed) {
                     SpotifyPlayer.preCarregar(this)
                 }
-            }, 1200L)
+            }, 400L)
 
 
         } catch (e: Exception) {

@@ -344,11 +344,30 @@ object SpotifyPlayer {
                     bs[b].style.setProperty('display', 'none', 'important');
                   }
                 }
-                var sb = nav.querySelector('ytmusic-settings-button');
-                if (sb) {
-                  sb.style.setProperty('visibility', 'hidden', 'important');
-                  sb.style.setProperty('pointer-events', 'none', 'important');
+                // Três pontos do topo: invisíveis na tela inicial. Com o player expandido (/watch) eles
+                // voltam ao normal, para não esconder os três pontos de dentro do player.
+                var emPlayer = location.pathname.indexOf('/watch') === 0;
+                var tratarPontos = function(el){
+                  if (emPlayer) {
+                    if (el.getAttribute('data-vltv-k') === '1') {
+                      el.style.removeProperty('visibility');
+                      el.style.removeProperty('pointer-events');
+                      el.removeAttribute('data-vltv-k');
+                    }
+                  } else {
+                    el.style.setProperty('visibility', 'hidden', 'important');
+                    el.style.setProperty('pointer-events', 'none', 'important');
+                    el.setAttribute('data-vltv-k', '1');
+                  }
+                };
+                for (var m = 0; m < bs.length; m++) {
+                  var lm = (bs[m].getAttribute('aria-label') || '').trim().toLowerCase();
+                  if (lm === 'menu' || lm === 'mais' || lm === 'more' || lm === 'mais opções' || lm === 'more options' || lm === 'configurações' || lm === 'settings') {
+                    tratarPontos(bs[m]);
+                  }
                 }
+                var sb = nav.querySelector('ytmusic-settings-button');
+                if (sb) tratarPontos(sb);
                 var els = nav.querySelectorAll('a, button, yt-button-renderer, tp-yt-paper-button');
                 for (var i = 0; i < els.length; i++) {
                   var t = (els[i].textContent || '').trim().toLowerCase();
@@ -1107,7 +1126,11 @@ object SpotifyPlayer {
         s.setSupportZoom(false)
         s.builtInZoomControls = false
         s.displayZoomControls = false
-        // offscreenPreRaster desligado: desenhar fora da tela pesava a thread de toque no YouTube Music.
+        // Mantém a WebView "ativa" mesmo com a tela apagada ou bloqueada: é o que deixa o vídeo e a música
+        // continuando, como se a tela não tivesse apagado.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            s.offscreenPreRaster = true
+        }
         aplicarModo(wv)
 
         val cookies = CookieManager.getInstance()
