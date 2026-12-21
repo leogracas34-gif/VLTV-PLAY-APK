@@ -105,6 +105,11 @@ class SpotifyActivity : AppCompatActivity() {
             pedirPermissaoNotificacao.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
 
+        findViewById<View>(R.id.navInicio).setOnClickListener { navegar(false) }
+        findViewById<View>(R.id.navExplorar).setOnClickListener { navegar(true) }
+        SpotifyPlayer.aoMudarPagina = { url -> runOnUiThread { marcarNav(url) } }
+        marcarNav(SpotifyPlayer.urlAtual())
+
         SpotifyPlayer.aoAtualizarEstado = { titulo, artista, tocando ->
             mostrarMusica(titulo, artista)
             mostrarIconePlay(tocando)
@@ -146,6 +151,31 @@ class SpotifyActivity : AppCompatActivity() {
         atualizarTextoModo()
         mostrarMusica(SpotifyPlayer.titulo, SpotifyPlayer.artista)
         mostrarIconePlay(SpotifyPlayer.tocando)
+        marcarNav(SpotifyPlayer.urlAtual())
+    }
+
+    // Início / Explorar do rodapé: se o player grande estiver aberto, fecha primeiro e depois navega.
+    private fun navegar(explorar: Boolean) {
+        SpotifyPlayer.recolherPlayerExpandido { fechou ->
+            if (fechou) container.postDelayed({ SpotifyPlayer.irPara(explorar) }, 350L)
+            else SpotifyPlayer.irPara(explorar)
+        }
+    }
+
+    // Pinta de verde o item da página atual e de cinza o outro.
+    private fun marcarNav(url: String?) {
+        val caminho = (url ?: "").substringAfter("://").substringAfter('/', "")
+            .substringBefore('#').substringBefore('?').trimEnd('/')
+        pintarNav(R.id.navInicio, caminho.isEmpty())
+        pintarNav(R.id.navExplorar, caminho.startsWith("explore"))
+    }
+
+    // Botão vermelho com letra branca = página atual; cinza com letra branca = o outro.
+    private fun pintarNav(id: Int, ativo: Boolean) {
+        val chip = findViewById<TextView>(id) ?: return
+        chip.setBackgroundResource(if (ativo) R.drawable.bg_chip_nav_ativo else R.drawable.bg_chip_nav)
+        chip.setTextColor(0xFFFFFFFF.toInt())
+        chip.setTypeface(null, if (ativo) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
     }
 
     private fun caminhoDe(url: String?): String =

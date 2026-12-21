@@ -265,11 +265,7 @@ object SpotifyPlayer {
             var st = document.createElement('style');
             st.textContent =
               '*{-webkit-tap-highlight-color:transparent!important} ' +
-              'html,body,ytmusic-app,ytmusic-app-layout,ytmusic-player-bar,ytmusic-player-page,ytmusic-nav-bar{--yt-spec-static-brand-red:#1ed760!important;--yt-spec-brand-button-background:#1ed760!important;--yt-spec-call-to-action:#1ed760!important;--ytmusic-red:#1ed760!important;--paper-slider-active-color:#1ed760!important;--paper-slider-knob-color:#1ed760!important;--paper-slider-pin-color:#1ed760!important;--paper-progress-active-color:#1ed760!important;--paper-spinner-color:#1ed760!important;--paper-toggle-button-checked-bar-color:#1ed760!important;--paper-toggle-button-checked-button-color:#1ed760!important;} ' +
-              'ytmusic-nav-bar ytmusic-logo{display:none!important;} ' +
-              'ytmusic-nav-bar #left-content::after,ytmusic-nav-bar .left-content::after{content:"";display:inline-block;width:98px;height:30px;margin-left:10px;vertical-align:middle;background:url(data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAASwAAABbCAMAAAD+80iKAAAAYFBMVEUgz18fp1EOZB0dj0cguFgOJhUA//8BfHoabzgBqlUA/wEeeUIahj50/3QebzsR/2AkckIPtTxV/6oA/6r///8fwVoAAH8djz9///8AAAAe1F0e1mAh2WMA/38d4WMhyF3dmwFfAAAAIHRSTlPynx5s0R0BA1ADAVZfApQDngQDAwG0AqwCAPz9/gL+71QzoXgAABIWSURBVHja7V2JYqQ2Ei2EONsezyR7gQT8/19uHboR7fbEO8m6QxLHdl/wqOPVq5IMy91j2OT/So2tO15GJb97HZYnO+DOYzMj1Y1to+E4jDVyAOimEcQm9TdYYkwElUKgDgu7MWs4EK/dWkRsxCf0w99gLfMrfhkbsIgTAgVrcQDsiFfbPRVcF2ChVXWtjhYFFbTIxo4GHbGfnxmsgaACa9e7B+FnLBBc2/OChZfeamvWxw6EC51xfk6w0FBU8zBUHPD1C1vj84E1oVkd9nGoyBsxdHXP4Ipwwqq7NitKjJwcTfEMY/W49M8GVr8onSU+k3xltMKRw7VD+/UDFxShfQR7HZsyuFZTPNo8l2X1y5iFK5PZVWJT4o6Ffdnmq9sWZHbV2tJgPFim8EFTiV1fHi3IsII7/CAFKvlNyui/OloRrFf0QZMUgSZ3xcKqnG2ljiho9c8A1oCxvW5TxU8+ZAUIs4dbImpfHax56bS954KJlblvQxjLKOrtC3N5CImwgcfrm8AjTqZnQC3qi4NFifDxYvDKR11K/CsWPgPG0l59CljDoqCi8D2MWYZW+9ctE/vPAGtbmv1hrN573qH+gilxbLRu8hPb3A/bw50ECE5o1k869vf4g9qmbdumaZh/mUG1YIw1xxhpoFh/92HLwkwIppoErcV/rV3Bwso/7Ptu3kUVHfE6Iw6Zj06/InVixUuVCWC1rxLSPDaNBrS3pv2IZbETZpZldoSHW14Ntwr5wG8aen84LLXF7gSz5pLHK7I514McVecEtM895kmOeA6d3ovsg1WwBrr9ZBHQPA4WRvcjTXC7OQBBctdSueChpU4iXAJmzFWM30iFbY6DDfY4tNzU/7F1UfZyfNDDQn65uyQFFDceBgsp1g7xQoFwCt5OsSUcGGkiZDdCzJBQaCpRa56rsaNrDsMubyyTMnNQ9/Ez88GMhiuHdzkGiy5s9bBsXK34uu0jYA0UsQJYRyv2hLgMdVee1eBB626E124epA9k+zaUSU7N2Bmu+RMDVGvhwLI+nIPikGxi7pnZL2Px8QGw0lRI+YKAeuDclQNMtfo46dCmlhA3sX0TKgBpRhJc3fKpYAnDCTeMqxPmkTDS76blZj1W5BofiVlLYz3FxAD424fOjE9HNWgwuRh9nIueAU/RrKdARz9brT7NtgJYJpQSM/UV8AJ3J4pQ3CG3pE9GGzweB4vCe4g6x9hvpc8Ng4StDb9Tc50KdGRehfpQ+CGip5OKPGcg9ra8/u/AoqMBzCdtyI5Wmi+6VUqNTfsoWK9pVXiM8xZy3lQ//34r2STjdWvARnJ/DgP90nhvN3BorZGBoFOSF3yqDHYB1tIpFW5bB9JDsOOHy51EbrAiR6mtTz4DE8vtdqP0kpCJLaOTM72q1SYTH4bCsA6vUDc3fKMO76im7gies+7YC2dFh7sRinIvZpk77JaPktbOElUkJfMb8pP5xr8q9ynA6XjXyw+0CfWjfqc4ofuzUQIWkqxwkQZPu5eXduMLMlBNHBTov4MOIbwvDrQ+LaqmJYO99EO+4XwVaYQYG8pTmFXUmZAFk1QXIkJ8Ro5Xa9/LcQgWBdlHs6ByMRfByrQZS2MePJWFXmIBi5u820PUntmkrxE2lcLVBE+EwrM2RhKRoTMkkOeBs8Oo94BrJ4ewVEXlAlK+pTJ2wuColyY8I1oxvtxZlm3C+4W37uTbETy/6rrkkfxIz0YR85wRrFT0Q8QPtKfDj2Wtvuu1OrXdBJZvsBhiThbv65Qo0xbKj3clFUKjUgPqmoZnlgYkFqDpn3HgCIgkH6sEIK2g4PhcB+jD8JCdPXSY4xkQ+0Mf/mI0OYam7q/SVLxJ2iNf8bqlDgfoLH8TzZHf40vU92943JYe+CKyTjzsgZXH/kTSqohtRKyqGK8tRM4Qtgyl2RNYdLyoqeZvZHr87hg3VSNMl+8R3r4SLdVAomZT0aFiL88U7XO+XILVsFV3AKHRwiqBf1oRNzSfDVmf+k7Gq77fFqgJDhA7qTWRz9kZ/Q+sTEtOEgUjWOfWhQOrDGYqzZb8hHEEMEmrzVBsGGIAx5su7U1w4xd4GjI8MHHj8yzd+uLXMFiVWQ0XrtNy0pXLoNR3pdDEXrrvChRUJNAw6Ed47XyYc//ViOMC85RBKZFC6hVPH8Cik6rIbfgEuQT7bw1r6vrkUKmP8OCKb/IGO2/Ysm72pE6aCBZ4sKqa5i0zc+vro/E75nl0+wVvYmvqUjGP2a6cAL1bkzhjCwrOgRKa0ZE9cyUBbt5wEC1+ckkK+qgTQXrnhRIFtMQAz4MpzNWmWps4AYvdUF+pcNkJa2HNyJaRMrUas003foNaowIDxcoyTZtwq47IbkvhnyDLASa4MMkkWJV5WSpQCXxHc+uE3qocLF820pfd3RdjUugdVn74ycaer5RqrTU2j1l8IkoqaYlZ+2qKWRd3WzpvvqJK0MegG4zf0LI08sbxOzT2DBUlOnVZ3CoejM8nTuk1R3ZX93+eyA06t6fwOlCPM1h8mQfzAjBiZ+BCndNWBCL/FJ+O0ApI0nOngVWzHEcrYPkb2BzxRIFLQ/nR2rzy5o8hoAksytnjrQIWeJm1z3Ua0WacqSJgR7yJLtbmDcSTDm6TWcHdeulvy8DyLE2FtMdWhImfaYrXVtA8nZbkniLRcO461UWepZAnsWskbogeQjyLw4zG7/HxxpSBQzQdQ3rAtnwb1Q1p3/htOIFFhUpZzVyJM80R7OsURExBtGa50JhD8FYaCXZDHrOMCEU9f8wtcCLMrr348ipBDJ/C1QYW6A6tNmXwts1zm4lwiKEhWO6CXK70/WHME+wrnBAUUQcist/UAgXNAjLGNFdhpBr4UJnkMARx5qI5S2DNhYSp93IY1VqSAvqYLpkIjL7GwQTrE9BOdXGnXRZEO3tzT/ndCaEr15jDDxXAUq42HBI37KU2lB91tylK4nybDMH7uiQSjs/o3Y04qVpmaIrBDxiHKZSypwoTLU5FCxNxpj6CaqDUqJCzNhIfIMm84MZRA7eg9PV7xiicVo4fPEqgJtP7EZ7yRoFMLHtcpi2xrNdEhHdxtBdD4w93lhUKD6u9/AU7vyN0qWRBllVcquXzGDLdgY9YPsUsxvZVh+sMFtl4q6XYtB4xkHHUPiFi0CW188AAOR7k6kuxsoyW7OzY9Pu3INGEeC399hCVPOMMbohEwfDrhcVP/A6Ua30QozhBstQpZtkmzXqkOxxyENWiutVp9IM3v4Up9YnXGuiq5TsFusIbqdQYAlinHq1zXopBrrNibkteMrXsvWwqr3WwTAaWNB08WPx6xz76pJYoZaalkg1JEefVYNw7TKbYduI+xL9uKsVr4lUGZ8u66IWJpiHFn41W+Juv6G1eJwXREK/EsW9zdFndqXwApxs0VcEKAT60xhKw0HvY1Cydx79O6eAuWJasScrpc2VI1bOltD8mLOkNb799CCz3EhH+jPEBDNPOP7xlYTxKwaKLl2ZDI1dBqfDUDpJ5dEr1b2eldMiow9myJDDSr/BGvb1KyoWKNF5l8J47iwpgyvF3Qt2IduKu64cUZakbXitrroGvXhqwvizHq/RgSQcmBUtqUARrcKFHn95TXJUs40GwbPo+yHUPvmvEFf5BJo6PV5ouRW0ozDcQp3N1TjcWhILaI7CkaRjtmpdAd3V1TLSOUHqpuQ066xksKY53AostwlyBtcLPWVbQRIi1JLVReQGg6lW4eX82C60H9I0Fh1gm3+uzzlMOmKQGbhVTWvEq5EsRvRsBC5/CF2lOFC7oaGRZ08+AFXqn9IxWzsiOpwuo6FlZj4oFGimywgQNJIA5wSGt5V19Vx3FVaWS3girhwiWKUcHm5ANOw+Wmod8mOFwa2I6yobm45Y1E91l5bPjsmutZvOTUhqUEapGZJAmHCTTWLubdOobEC7V6pPYdVJKMQK0pZ7+1rei2lPF6kHRqfkPM91NkHonPKXJ2oyS+h01eEsaFneyYQEWvoXT51rnarUJBKgN3mLA5Z7ErZQeOhkHsWASKySp3NSqnaJF1WnLrCQNSLOn2xEsosVTngwpHHPN6pyFqp0hGWPqtLQMiHVsV2DdtSzlm1zQyMurg8RQmby1Opvv6vnY+nC/mSi5CY8V/ODOO+N/zJeotEk7V0yuTGCcUeCdAladK/w4qnuxl6XikomhDylKtX7WoeFF8Wib0U2vA7yb1jYG4HpaA/LhrJTDb1NQf+d5LupFJEp8v81F/K/2DXkZp5KuNg0ELLSoA0z0sQgFFaHD1HN3TTSZxvXajBEegSmYivxpkdKQ4ydeYGpZv+OHPJgNt+XmWID1d2+qdaR1YRXICmUmFc8kq6V7Nweq6CJ4vmGvL+BEFnHkpULPTEYspIlN8xu3pImtJDzLdy+FXLhWjBGrGa2s8VghTt5E/kH5K7bvXQeCa+B3wXL0I0xClZqJn3VoiuFbUBPese2SJVGZM/PDY3NeIGxi/yAL7rCCb9aQ7Pcyji9U9Qi6wuCTMQKkcIob/E6LFqtJBia4rUTaHpbxWV83TvQb3Y4vWIq2D4ElNaWJ3vVan6IpyAOEYRMupbmY5iK6CTOBtA0N86RRXwx6515IYNEUiPjQyi1cGu8VdmLJmH+LYBmJHXAcrjdBE4Icb2dR+lyZcXBd5oMByMSED1BEMiwNZO6PgaVcgbjWa+h8PisdrrrxBjTUmqCTtlxAE2mgrz74k0zDtPIw50H5Uy6hq7TlAmLffWRK5FUHr9Ov1LCQa06WBA28dM29TWj8Ev3YwU9MIGVK+kM04Jpp8KLYmJMbpgtyLlblQmUligVN2W6vU/tQRvcC13icwTrXOjPFFpP5aliHx7ktSDR4V4o12ekal80LgHERkcwthCpJ3gji+EEVLGlHZlPmyxhf1JI4cDVTekLktJXKapKrdNvQbCyX6grJOjO6gXyWjaV0XOAlnQEs+01QjcuwTTplsvEsiW/xes2VZgeHQr3ybZSKG4p1Wn0exzDrBXuP08rmIwtPQJxEUz6afmzdmb3Xp5V7EkpT/upGGWTZPnd3XNLONkvAa7rlJKRr8q4btS2TfSVIXN3jTeaYBTnPOmrqRZIaLkSA8xz8w+ucBK7ams6LOfhN+BkGQXBiopERmNgKc/ll1AcN6vDgBgFRTC/x9kvWCUi7qB9DPhVN/I0exQfVLIPw1kC0LBKhIlhDrMeNCB/T1QBuf9YMHoXrBdmDqcxYXIzTTjwlJ0UmD8aN3ZKFGrGs/8jCJJodaNruNKA1hxGywy88yDda6mlmyaVwnhvv3K5yjuF1vGqkTQgf8iH1ww2NcJfoztodBT+3zMnCYSsLNO8sopuSUbFsGi42LF4WUbs6NzqwqaU6zbZwG6Uy+ucf7yK2760Z8yMnHCljX+hyVdjlhiqrWa9X6lS2NnhnnFYlyzSSifsMLEd6y3mIFI4p1hW1fnBYHzf4NRDp/KlbNzIEnRT5K1Jgt5gZ1J05eGqLN3U8kqUQ1V1Vai95ZL3hPKsiBfTJANcUDOf+rCd1fu99xmOz9fTJxCBlGticBbUSrNCdq9lVvl3Ie3DZ9qfmtM9g/aJDekNhp4+1LGtPYC2FLmzicN+a7OGQ77FS11d/do30nwZWH1eYmHduNpRTiid52OTbqhQbrZQjIQbUzy2J2/4ksFx2MwlF7pd3wFLnjJjVJBV4Msf0BYh9+cnl5HHW4deCRfXTbiMbarrr9Anpi2otnPrhpnPNWmyxYn/6SnlaGQA55q/edKTjRa08OOvLiffA4ulVc9ra6BKtyjTzH1qEMyOPlEP9+s1/ZIWCrISYlwfAktk8W3PES7DWtBFr/l93Odouvr8HFqFlqjupVN3QpCnEDyb+oa1VpDPyZ+wJ4XTh/p0dHoqd2crRaHNhXGvwQJNP5y9f+ShnXW5wwaDqeJls76wvjtV5N8kxG/xMS8PTVpLZVt7H0+0mKdLaVeFzV34Yl69/1HbAbS52wPVmdqp2eCnSE+6A68Vysz4syvDys6fYuPsP79oNLIAvT/H3Ga7GZGkflAe0Zrcw8on3g1/8ytrr7fNdt0Sg6p/lz35c/Q0L2rupa7mJUnTFIEzpguZewdP/DYsl/nUUrMihXJC5g//rKMvffx3FwcVSiRp5Pf4hnTpq5MWdCqbn+jtF8F6F6XALf9Ap7Ki2bNvyZMd/AZCLlIqkVE2iAAAAAElFTkSuQmCC) no-repeat left center;background-size:contain;} ' +
-              'yt-page-navigation-progress,tp-yt-paper-progress,ytmusic-pull-to-refresh{filter:hue-rotate(135deg)!important;} ' +
-              'yt-page-navigation-progress #progress,tp-yt-paper-progress #primaryProgress{background:#1ed760!important;background-color:#1ed760!important;} ' +
+              'ytmusic-guide-signin-promo-renderer{display:none!important;} ' +
               'button:focus,[role="button"]:focus,a:focus{outline:none!important} ' +
               'tp-yt-paper-icon-button:hover,yt-icon-button:hover{background:transparent!important} ' +
               'ytmusic-player-bar tp-yt-paper-ripple,ytmusic-player-page tp-yt-paper-ripple{display:none!important} ' +
@@ -331,6 +327,75 @@ object SpotifyPlayer {
               }
             }, 4000);
           } catch (popErr) {}
+          // Esconde "Abrir app" e "Fazer login" do topo. Fica invisível (não preto), ocupando o mesmo lugar,
+          // então o fundo de cada tela aparece normalmente. O login continua no menu lateral (hambúrguer).
+          try {
+            var ocultarTopo = function(){
+              try {
+                var nav = document.querySelector('ytmusic-nav-bar');
+                if (!nav) return;
+                // Hambúrguer, os três pontos e a foto/boneco de perfil: tudo do login fica invisível.
+                var gb = nav.querySelector('#guide-button');
+                if (gb) gb.style.setProperty('display', 'none', 'important');
+                var bs = nav.querySelectorAll('button, tp-yt-paper-icon-button, yt-icon-button');
+                for (var b = 0; b < bs.length; b++) {
+                  var al = (bs[b].getAttribute('aria-label') || '').trim().toLowerCase();
+                  if (al === 'menu principal' || al === 'main menu' || al === 'menu de navegação' || al === 'guide') {
+                    bs[b].style.setProperty('display', 'none', 'important');
+                  }
+                }
+                var sb = nav.querySelector('ytmusic-settings-button');
+                if (sb) {
+                  sb.style.setProperty('visibility', 'hidden', 'important');
+                  sb.style.setProperty('pointer-events', 'none', 'important');
+                }
+                var els = nav.querySelectorAll('a, button, yt-button-renderer, tp-yt-paper-button');
+                for (var i = 0; i < els.length; i++) {
+                  var t = (els[i].textContent || '').trim().toLowerCase();
+                  if (t === 'abrir app' || t === 'open app' || t === 'fazer login' || t === 'sign in') {
+                    els[i].style.setProperty('visibility', 'hidden', 'important');
+                    els[i].style.setProperty('pointer-events', 'none', 'important');
+                  }
+                }
+              } catch (oe) {}
+            };
+            setTimeout(ocultarTopo, 300);
+            setInterval(ocultarTopo, 1500);
+            // "Fazer login" dentro do menu dos três pontos (só existe enquanto o menu está aberto).
+            var ocultarMenu = function(){
+              try {
+                var itens = document.querySelectorAll('ytmusic-popup-container tp-yt-paper-item, ytmusic-popup-container ytmusic-menu-navigation-item-renderer, ytmusic-popup-container ytmusic-menu-service-item-renderer, ytmusic-popup-container a');
+                for (var j = 0; j < itens.length; j++) {
+                  var tm = (itens[j].textContent || '').trim().toLowerCase();
+                  if (tm === 'fazer login' || tm === 'sign in') {
+                    itens[j].style.setProperty('display', 'none', 'important');
+                  }
+                }
+              } catch (me) {}
+            };
+            // "Fazer login" e o texto de convite dentro do menu lateral (hambúrguer).
+            var ocultarGuia = function(){
+              try {
+                var gs = document.querySelectorAll('tp-yt-app-drawer a, tp-yt-app-drawer button, tp-yt-app-drawer yt-button-renderer, ytmusic-guide-renderer a, ytmusic-guide-renderer button, ytmusic-guide-renderer yt-button-renderer');
+                for (var g = 0; g < gs.length; g++) {
+                  var tg = (gs[g].textContent || '').trim().toLowerCase();
+                  if (tg === 'fazer login' || tg === 'sign in') {
+                    var promo = gs[g].closest ? gs[g].closest('ytmusic-guide-signin-promo-renderer') : null;
+                    (promo || gs[g]).style.setProperty('display', 'none', 'important');
+                  }
+                }
+                var ts = document.querySelectorAll('tp-yt-app-drawer yt-formatted-string, tp-yt-app-drawer span, tp-yt-app-drawer p, ytmusic-guide-renderer yt-formatted-string, ytmusic-guide-renderer span, ytmusic-guide-renderer p');
+                for (var q = 0; q < ts.length; q++) {
+                  var tq = (ts[q].textContent || '').trim().toLowerCase();
+                  if (tq.indexOf('faça login para') === 0 || tq.indexOf('sign in to create') === 0) {
+                    ts[q].style.setProperty('display', 'none', 'important');
+                  }
+                }
+              } catch (ge) {}
+            };
+            setInterval(ocultarGuia, 400);
+            setInterval(ocultarMenu, 300);
+          } catch (topoErr) {}
           // INIBIDOR DE TELA CINZA / ANÚNCIO AO PASSAR FAIXAS (YouTube Music)
           try {
             var adLoop = function() {
@@ -784,6 +849,41 @@ object SpotifyPlayer {
     /** A SpotifyActivity (se estiver na tela) escuta aqui para atualizar o texto do topo. */
     var aoAtualizarEstado: ((String, String, Boolean) -> Unit)? = null
 
+    /** Avisa a tela quando a página do YouTube Music muda (para marcar Início/Explorar no rodapé). */
+    var aoMudarPagina: ((String) -> Unit)? = null
+
+    fun urlAtual(): String = webView?.url ?: ""
+
+    // Vai para Início ou Explorar clicando no link do próprio site (a música continua tocando).
+    // Se não achar o link, carrega o endereço (a página recarrega).
+    private val JS_NAV_BASE = """
+        (function(explorar){
+          try {
+            var links = document.querySelectorAll('a[href]');
+            var alvo = null;
+            for (var i = 0; i < links.length; i++) {
+              var h = links[i].getAttribute('href') || '';
+              var ok = explorar
+                ? (h === '/explore' || h === 'explore' || h.indexOf('/explore?') === 0)
+                : (h === '/' || h === './' || h === 'https://music.youtube.com/' || h === 'https://music.youtube.com');
+              if (!ok) continue;
+              if (!alvo) alvo = links[i];
+              if (links[i].closest && links[i].closest('tp-yt-app-drawer, ytmusic-guide-renderer')) { alvo = links[i]; break; }
+            }
+            if (alvo) { alvo.click(); return 'ok'; }
+            return 'nao';
+          } catch (e) { return 'erro'; }
+        })(""".trimIndent()
+
+    fun irPara(explorar: Boolean) {
+        val wv = webView ?: return
+        wv.evaluateJavascript(JS_NAV_BASE + explorar.toString() + ")") { r ->
+            if (!(r ?: "").contains("ok")) {
+                wv.loadUrl(if (explorar) "https://music.youtube.com/explore" else "https://music.youtube.com/")
+            }
+        }
+    }
+
     /** A Home escuta aqui para mostrar/esconder o alto-falante animado. */
     var aoMudarTocando: ((Boolean) -> Unit)? = null
 
@@ -1036,6 +1136,7 @@ object SpotifyPlayer {
             // anterior (a playlist abria lá embaixo). Ao mudar de página, volta tudo para o topo.
             override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
                 super.doUpdateVisitedHistory(view, url, isReload)
+                aoMudarPagina?.invoke(url ?: "")
                 val caminho = (url ?: "").substringBefore('#').substringBefore('?')
                 if (isReload || caminho == ultimoCaminho) return
                 ultimoCaminho = caminho
