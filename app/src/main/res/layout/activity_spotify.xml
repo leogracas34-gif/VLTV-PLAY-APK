@@ -86,6 +86,7 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="16dp"
+        android:paddingEnd="16dp"
         android:paddingTop="8dp"
         android:paddingBottom="6dp">
 
@@ -102,21 +103,6 @@
             android:paddingStart="18dp"
             android:paddingEnd="18dp"
             android:text="Início"
-            android:textColor="#FFFFFF"
-            android:textSize="14sp" />
-        <TextView
-            android:id="@+id/navExplorar"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:layout_marginEnd="8dp"
-            android:background="@drawable/bg_chip_nav"
-            android:clickable="true"
-            android:focusable="true"
-            android:foreground="?attr/selectableItemBackground"
-            android:gravity="center"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp"
-            android:text="Explorar"
             android:textColor="#FFFFFF"
             android:textSize="14sp" />
     </LinearLayout>
