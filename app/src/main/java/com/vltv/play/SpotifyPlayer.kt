@@ -966,8 +966,9 @@ object SpotifyPlayer {
                 ?.currentModeType == android.content.res.Configuration.UI_MODE_TYPE_TELEVISION
             val troca = MutableContextWrapper(activity)
             contextoTroca = troca
-            wv = WebView(troca)
+            wv = WebViewSempreVisivel(troca)
             configurar(wv)
+            instalarGanchoNoInicio(wv)
             webView = wv
 
             registrarMonitorDeTelas(app)
@@ -1358,6 +1359,22 @@ object SpotifyPlayer {
         }
     }
 
+    // Instala o gancho no INÍCIO de cada carregamento do YouTube Music, antes de qualquer script da página.
+    // Antes ele entrava só depois de a página começar; às vezes tarde demais (principalmente logo depois de
+    // abrir o app), e aí a página não acreditava que a tela continuava ligada e parava o vídeo.
+    private fun instalarGanchoNoInicio(wv: WebView) {
+        try {
+            if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                androidx.webkit.WebViewCompat.addDocumentStartJavaScript(wv, JS_GANCHO, setOf("https://music.youtube.com"))
+                log("gancho no início da página: ligado")
+            } else {
+                log("gancho no início da página: não suportado nesta WebView")
+            }
+        } catch (e: Exception) {
+            log("gancho no início da página: erro " + e.message)
+        }
+    }
+
     private fun registrarMonitorDeTelas(app: Application) {
         if (monitorRegistrado) return
         monitorRegistrado = true
@@ -1390,5 +1407,15 @@ object SpotifyPlayer {
             override fun onActivityStopped(activity: Activity) {}
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
         })
+    }
+}
+
+/**
+ * WebView que finge que a janela continua visível quando a tela apaga ou bloqueia.
+ * Assim o YouTube Music não "esconde" o player e o vídeo e a música continuam tocando.
+ */
+private class WebViewSempreVisivel(context: Context) : WebView(context) {
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(if (visibility == View.GONE) visibility else View.VISIBLE)
     }
 }
