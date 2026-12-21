@@ -351,8 +351,8 @@
                     android:layout_height="28dp"
                     android:adjustViewBounds="true"
                     android:scaleType="fitCenter"
-                    android:src="@drawable/ic_spotify"
-                    android:contentDescription="Spotify"/>
+                    android:src="@drawable/ic_youtube_music_simbolo"
+                    android:contentDescription="YouTube Music"/>
 
                 <!-- Alto-falante animado: aparece só quando o Spotify está tocando (HomeActivity liga/desliga). -->
                 <FrameLayout
