@@ -162,7 +162,7 @@ class SpotifyService : Service() {
     private fun criarCanal() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            val canal = NotificationChannel(CANAL, "YouTube Music", NotificationManager.IMPORTANCE_LOW)
+            val canal = NotificationChannel(CANAL, "Spotify", NotificationManager.IMPORTANCE_LOW)
             canal.setShowBadge(false)
             nm.createNotificationChannel(canal)
         }
@@ -248,9 +248,9 @@ class SpotifyService : Service() {
     private fun atualizarSessao() {
         val s = sessao ?: return
         val md = MediaMetadata.Builder()
-            .putString(MediaMetadata.METADATA_KEY_TITLE, titulo.ifBlank { "YouTube Music" })
+            .putString(MediaMetadata.METADATA_KEY_TITLE, titulo.ifBlank { "Spotify" })
             .putString(MediaMetadata.METADATA_KEY_ARTIST, artista.ifBlank { "VLTV Play" })
-            .putString(MediaMetadata.METADATA_KEY_ALBUM, "YouTube Music")
+            .putString(MediaMetadata.METADATA_KEY_ALBUM, "Spotify")
         if (duracaoMs > 0L) md.putLong(MediaMetadata.METADATA_KEY_DURATION, duracaoMs)
         capa?.let {
             md.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, it)
@@ -305,9 +305,9 @@ class SpotifyService : Service() {
         }
 
         b.setSmallIcon(android.R.drawable.ic_media_play)
-            .setContentTitle(titulo.ifBlank { "YouTube Music" })
+            .setContentTitle(titulo.ifBlank { "Spotify" })
             .setContentText(artista.ifBlank { "VLTV Play" })
-            .setSubText("YouTube Music")
+            .setSubText("Spotify")
             .setContentIntent(abrir)
             .apply { capa?.let { setLargeIcon(it) } }
             .setOngoing(true)

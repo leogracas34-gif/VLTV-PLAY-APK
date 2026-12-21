@@ -261,6 +261,9 @@ object SpotifyPlayer {
             var st = document.createElement('style');
             st.textContent =
               '*{-webkit-tap-highlight-color:transparent!important} ' +
+              'html,body,ytmusic-app,ytmusic-app-layout,ytmusic-player-bar,ytmusic-player-page,ytmusic-nav-bar{--yt-spec-static-brand-red:#1ed760!important;--yt-spec-brand-button-background:#1ed760!important;--yt-spec-call-to-action:#1ed760!important;--ytmusic-red:#1ed760!important;--paper-slider-active-color:#1ed760!important;--paper-slider-knob-color:#1ed760!important;--paper-slider-pin-color:#1ed760!important;--paper-progress-active-color:#1ed760!important;--paper-spinner-color:#1ed760!important;--paper-toggle-button-checked-bar-color:#1ed760!important;--paper-toggle-button-checked-button-color:#1ed760!important;} ' +
+              'ytmusic-nav-bar ytmusic-logo{display:none!important;} ' +
+              'ytmusic-nav-bar #left-content::after,ytmusic-nav-bar .left-content::after{content:"Spotify";color:#1ed760;font:700 20px/1 Roboto,Arial,sans-serif;margin-left:6px;letter-spacing:-0.3px;} ' +
               'button:focus,[role="button"]:focus,a:focus{outline:none!important} ' +
               'tp-yt-paper-icon-button:hover,yt-icon-button:hover{background:transparent!important} ' +
               'ytmusic-player-bar tp-yt-paper-ripple,ytmusic-player-page tp-yt-paper-ripple{display:none!important} ' +
