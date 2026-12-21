@@ -42,7 +42,7 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="YouTube Music"
+            android:text="Spotify"
             android:textColor="#FFFFFF"
             android:textSize="13sp"
             android:textStyle="bold" />
