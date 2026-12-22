@@ -455,8 +455,25 @@ class HomeActivity : AppCompatActivity() {
         overlay.isFocusable = true
         overlay.bringToFront()
         overlay.visibility = View.VISIBLE
+        afastarOverlayDasBarras(overlay)
 
         SpotifyPlayer.expandirOuEncolherNoOverlay(wv, true)
+    }
+
+    // ✅ Mantém o YouTube Music abaixo da barra de status e acima dos botões do Android.
+    // Só compensa o que a área de conteúdo realmente invade, pra não sobrar espaço em dobro.
+    private fun afastarOverlayDasBarras(overlay: FrameLayout) {
+        val decor = window.decorView
+        val barras = androidx.core.view.ViewCompat.getRootWindowInsets(decor)?.getInsets(
+            androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+        ) ?: return
+        val area = overlay.parent as? View ?: return
+        val posicao = IntArray(2)
+        area.getLocationInWindow(posicao)
+        val topo = (barras.top - posicao[1]).coerceAtLeast(0)
+        val base = (barras.bottom - (decor.height - posicao[1] - area.height)).coerceAtLeast(0)
+        overlay.setPadding(barras.left, topo, barras.right, base)
     }
 
     private fun fecharSpotifyOverlay() {
@@ -468,6 +485,7 @@ class HomeActivity : AppCompatActivity() {
         if (wv != null && wv.parent === overlay) {
             SpotifyPlayer.expandirOuEncolherNoOverlay(wv, false)
         }
+        overlay.setPadding(0, 0, 0, 0)
         overlay.layoutParams = FrameLayout.LayoutParams(1, 1)
         overlay.setBackgroundColor(Color.TRANSPARENT)
         overlay.isClickable = false
