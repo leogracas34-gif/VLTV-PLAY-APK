@@ -2926,7 +2926,10 @@ class HomeActivity : AppCompatActivity() {
         SpotifyPlayer.desativadoMensagem =
             if (ativo) null else mensagem.ifBlank { "O Spotify está indisponível no momento." }
         // Desligado pela VPS: o botão some e a Home sobe para ocupar o espaço (igual ao destaque).
-        binding.cardSpotifyHome?.visibility = if (ativo) View.VISIBLE else View.GONE
+        binding.cardSpotifyHome?.let { c ->
+            c.visibility = if (ativo) View.VISIBLE else View.GONE
+            if (ativo) { c.alpha = 1f; c.isEnabled = true; c.requestLayout() }   // ligado: garante que reaparece inteiro
+        }
         if (!ativo) {
             SpotifyPlayer.pararTudo()
             mostrarIndicadorSpotify(false)
