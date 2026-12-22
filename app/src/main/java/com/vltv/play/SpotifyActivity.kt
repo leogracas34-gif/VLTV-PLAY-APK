@@ -36,6 +36,7 @@ class SpotifyActivity : AppCompatActivity() {
     private lateinit var tvStatus: TextView
     private lateinit var btnModo: TextView
     private lateinit var btnPlay: ImageView
+    private var acabouDeAnexar = false
 
     private val pedirPermissaoNotificacao =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* o serviço roda de qualquer jeito */ }
@@ -145,6 +146,7 @@ class SpotifyActivity : AppCompatActivity() {
         )
         // Sem forçar INVISIBLE/VISIBLE na abertura normal (evita piscar tela preta ao abrir).
         SpotifyPlayer.prepararParaTela(wv, false)
+        acabouDeAnexar = true
         // Se o player expandido ficou aberto antes de sair do app, minimiza para abrir na Home do YouTube Music.
         wv.post { SpotifyPlayer.recolherPlayerExpandido { } }
         atualizarTextoModo()
@@ -259,7 +261,9 @@ class SpotifyActivity : AppCompatActivity() {
         val wv = SpotifyPlayer.atual() ?: return
         if (wv.parent !== container) {
             anexarWebView()
-        } else {
+        } else if (acabouDeAnexar && !redesenhar) {
+            acabouDeAnexar = false
+        } else if (!SpotifyPlayer.tocando || redesenhar) {
             SpotifyPlayer.prepararParaTela(wv, redesenhar)
         }
         mostrarIconePlay(SpotifyPlayer.tocando)
