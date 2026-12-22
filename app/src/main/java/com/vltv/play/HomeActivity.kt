@@ -2934,6 +2934,28 @@ class HomeActivity : AppCompatActivity() {
             SpotifyPlayer.pararTudo()
             mostrarIndicadorSpotify(false)
         }
+        diagnosticoSpotify(ativoTxt)
+    }
+
+    // DIAGNÓSTICO TEMPORÁRIO do botão: mostra uma janela com o estado real dele. Retirar depois.
+    private var ultimoDiagnosticoSpotify = ""
+
+    private fun diagnosticoSpotify(recebido: String) {
+        binding.root.postDelayed({
+            if (isFinishing || isDestroyed) return@postDelayed
+            val b: View? = binding.cardSpotifyHome
+            val versao = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "?" }
+            val estado = if (b == null) "botão NÃO existe neste layout" else {
+                val vis = when (b.visibility) { View.VISIBLE -> "VISIBLE"; View.GONE -> "GONE"; else -> "INVISIBLE" }
+                "visibilidade: $vis\nna tela: ${b.isShown}\nlargura x altura: ${b.width} x ${b.height}\n" +
+                    "topo: ${b.top}\ntransparência (1 = normal): ${b.alpha}"
+            }
+            val texto = "versão: $versao\nVPS mandou: '$recebido'\nlayout de TV: ${TvHomeChrome.layoutDeTv(this)}\n$estado"
+            if (texto == ultimoDiagnosticoSpotify) return@postDelayed
+            ultimoDiagnosticoSpotify = texto
+            AlertDialog.Builder(this).setTitle("Diagnóstico do botão").setMessage(texto)
+                .setPositiveButton("OK", null).show()
+        }, 1500L)
     }
 
     // ✅ TESTE Spotify: alto-falante que vibra com ondas de som enquanto o Spotify está tocando.
