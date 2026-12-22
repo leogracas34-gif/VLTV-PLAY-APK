@@ -1416,6 +1416,6 @@ object SpotifyPlayer {
  */
 private class WebViewSempreVisivel(context: Context) : WebView(context) {
     override fun onWindowVisibilityChanged(visibility: Int) {
-        super.onWindowVisibilityChanged(if (visibility == View.GONE) visibility else View.VISIBLE)
+        super.onWindowVisibilityChanged(View.VISIBLE)
     }
 }
