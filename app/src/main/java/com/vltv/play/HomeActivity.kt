@@ -366,6 +366,7 @@ class HomeActivity : AppCompatActivity() {
                 // A logo + nome agora fazem parte do cabeçalho (layout-port): não se adiciona mais o texto "VLTV" por cima do banner.
                 ajustarHeaderParaStatusBar()
                 configurarFadeDoHeaderNoScroll()
+                alinharSeloDaLicenca()
             }
 
             if (ContentRepository.pronto) {
@@ -550,6 +551,23 @@ class HomeActivity : AppCompatActivity() {
         )
         // A tela pode abrir já rolada (voltando de outra tela): acerta o estado inicial.
         aplicar(rolagem.scrollY)
+    }
+
+    // ✅ Deixa o selo da licença ("Plano vence hoje") na mesma linha do botão de Downloads e da logo.
+    // O selo é criado depois (LicencaHomeHelper), por isso o ajuste é feito a cada novo layout.
+    private fun alinharSeloDaLicenca() {
+        val raiz = binding.root as? ViewGroup ?: return
+        raiz.viewTreeObserver.addOnGlobalLayoutListener {
+            val selo = raiz.findViewWithTag<View>("faixa_aviso_licenca") ?: return@addOnGlobalLayoutListener
+            val botao = binding.cardDownloads
+            if (selo.height == 0 || botao.height == 0) return@addOnGlobalLayoutListener
+            val posSelo = IntArray(2)
+            val posBotao = IntArray(2)
+            selo.getLocationInWindow(posSelo)
+            botao.getLocationInWindow(posBotao)
+            val diferenca = (posBotao[1] + botao.height / 2f) - (posSelo[1] + selo.height / 2f)
+            if (kotlin.math.abs(diferenca) > 1f) selo.translationY += diferenca
+        }
     }
 
     private fun adicionarWordmarkVLTV() {
