@@ -2993,7 +2993,9 @@ class HomeActivity : AppCompatActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             try {
                 // "?_=" evita resposta velha guardada em cache no caminho.
-                val bruto = fetchUrlComTimeout("$URL_BASE_VPS/lg/config?_=$agora", 6000)
+                // device_id: a VPS reconhece aparelhos de teste cadastrados no painel (veem tudo ligado).
+                val idAparelho = try { java.net.URLEncoder.encode(LicencaManager.deviceId(applicationContext), "UTF-8") } catch (e: Exception) { "" }
+                val bruto = fetchUrlComTimeout("$URL_BASE_VPS/lg/config?_=$agora" + (if (idAparelho.isNotEmpty()) "&device_id=$idAparelho" else ""), 6000)
                 val json = JSONObject(bruto)
                 prefs.edit().putString(PREF_DESTAQUE_JSON, bruto).apply()
                 withContext(Dispatchers.Main) {
