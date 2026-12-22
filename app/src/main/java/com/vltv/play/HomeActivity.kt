@@ -24,6 +24,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.webkit.WebView
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -73,6 +74,10 @@ class HomeActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityHomeBinding
     private val TMDB_API_KEY = TmdbConfig.API_KEY
+
+    // ✅ Overlay do YouTube Music/Spotify na própria Home (sem removeView/addView ao abrir/fechar)
+    private var spotifyOverlayContainer: FrameLayout? = null
+    private var spotifyOverlayAberto = false
 
     // ✅ Selos dos cards (Novidade / Nova temporada / Novo episódio / Em breve):
     // ligado/desligado pelo painel /admin do gateway (GET /config). O último
@@ -407,6 +412,67 @@ class HomeActivity : AppCompatActivity() {
         } catch (e: Exception) {
             e.printStackTrace()
         }
+    }
+
+    // ✅ Cria (se ainda não existir) o container de overlay e anexa a WebView UMA única vez.
+    // Ao abrir ou fechar, só redimensiona entre MATCH_PARENT e 1x1 — sem nunca chamar removeView.
+    private fun garantirSpotifyOverlay(): Pair<FrameLayout, WebView>? {
+        if (isFinishing || isDestroyed) return null
+        val contentRoot = window.decorView.findViewById<ViewGroup>(android.R.id.content) ?: return null
+        var overlay = spotifyOverlayContainer
+        if (overlay == null) {
+            overlay = FrameLayout(this).apply {
+                setBackgroundColor(Color.parseColor("#0F0F0F"))
+                elevation = 100f
+                isClickable = false
+                isFocusable = false
+                visibility = View.VISIBLE
+            }
+            contentRoot.addView(overlay, FrameLayout.LayoutParams(1, 1))
+            spotifyOverlayContainer = overlay
+        }
+        val wv = SpotifyPlayer.atual() ?: SpotifyPlayer.obter(this)
+        if (wv.parent !== overlay) {
+            (wv.parent as? ViewGroup)?.removeView(wv)
+            overlay.addView(wv, FrameLayout.LayoutParams(1, 1))
+        }
+        SpotifyPlayer.overlayAtivoNaHome = true
+        return Pair(overlay, wv)
+    }
+
+    private fun abrirSpotifyOverlay() {
+        val (overlay, wv) = garantirSpotifyOverlay() ?: return
+        spotifyOverlayAberto = true
+        SpotifyPlayer.telaAberta = true
+        SpotifyPlayer.overlayAtivoNaHome = true
+
+        overlay.layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        )
+        overlay.setBackgroundColor(Color.parseColor("#0F0F0F"))
+        overlay.isClickable = true
+        overlay.isFocusable = true
+        overlay.bringToFront()
+        overlay.visibility = View.VISIBLE
+
+        SpotifyPlayer.expandirOuEncolherNoOverlay(wv, true)
+    }
+
+    private fun fecharSpotifyOverlay() {
+        spotifyOverlayAberto = false
+        SpotifyPlayer.telaAberta = false
+
+        val overlay = spotifyOverlayContainer ?: return
+        val wv = SpotifyPlayer.atual()
+        if (wv != null && wv.parent === overlay) {
+            SpotifyPlayer.expandirOuEncolherNoOverlay(wv, false)
+        }
+        overlay.layoutParams = FrameLayout.LayoutParams(1, 1)
+        overlay.setBackgroundColor(Color.TRANSPARENT)
+        overlay.isClickable = false
+        overlay.isFocusable = false
+        overlay.requestLayout()
     }
 
     // ✅ CORRIGIDO: o botão de Downloads no header flutuante (novo layout
@@ -2227,7 +2293,7 @@ class HomeActivity : AppCompatActivity() {
             }
 
             bestPath?.let { VpsConfig.tmdbImage(it, "w500") }
-        } catch (e: Exception) { null }
+        } catch (e: Exception) null }
     }
 
     private suspend fun buscarEscudoBitmap(nomeTime: String, tamanhoPx: Int): Bitmap? {
@@ -2931,6 +2997,7 @@ class HomeActivity : AppCompatActivity() {
             if (ativo) { c.alpha = 1f; c.isEnabled = true; c.requestLayout() }   // ligado: garante que reaparece inteiro
         }
         if (!ativo) {
+            if (spotifyOverlayAberto) fecharSpotifyOverlay()
             SpotifyPlayer.pararTudo()
             mostrarIndicadorSpotify(false)
         }
@@ -3327,6 +3394,7 @@ class HomeActivity : AppCompatActivity() {
         iniciarVigiaDestaque()
         iniciarVigiaPlacar()
         atualizarSpotifyNaHome()
+        SpotifyPlayer.telaAberta = spotifyOverlayAberto
         try {
             val prefs = getSharedPreferences("vltv_prefs", Context.MODE_PRIVATE)
             currentProfile = prefs.getString("last_profile_name", currentProfile) ?: "Padrao"
@@ -3361,6 +3429,7 @@ class HomeActivity : AppCompatActivity() {
 
     override fun onPause() {
         SpotifyPlayer.aoMudarTocando = null
+        SpotifyPlayer.telaAberta = false
         animacoesSpotify.forEach { it.cancel() }
         animacoesSpotify.clear()
         vigiaAtualizacaoJob?.cancel()
@@ -3380,6 +3449,7 @@ class HomeActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        SpotifyPlayer.overlayAtivoNaHome = false
         bannerHandler.removeCallbacksAndMessages(null)
         bannerBuscaJob?.cancel()
         gameBannerCrestJob?.cancel()
@@ -3447,7 +3517,7 @@ class HomeActivity : AppCompatActivity() {
                     .setPositiveButton("OK", null)
                     .show()
             } else {
-                startActivity(Intent(this, SpotifyActivity::class.java))
+                abrirSpotifyOverlay()
             }
         }
         // TV: Downloads não aparece (só no celular)
@@ -3640,6 +3710,12 @@ class HomeActivity : AppCompatActivity() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_BACK) {
+            if (spotifyOverlayAberto) {
+                SpotifyPlayer.recolherPlayerExpandido(comoVoltar = true) { fechou ->
+                    if (!fechou) fecharSpotifyOverlay()
+                }
+                return true
+            }
             mostrarDialogoSair()
             return true
         }
