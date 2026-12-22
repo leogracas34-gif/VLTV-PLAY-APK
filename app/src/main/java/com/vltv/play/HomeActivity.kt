@@ -2293,7 +2293,7 @@ class HomeActivity : AppCompatActivity() {
             }
 
             bestPath?.let { VpsConfig.tmdbImage(it, "w500") }
-        } catch (e: Exception) null }
+        } catch (e: Exception) { null }
     }
 
     private suspend fun buscarEscudoBitmap(nomeTime: String, tamanhoPx: Int): Bitmap? {
