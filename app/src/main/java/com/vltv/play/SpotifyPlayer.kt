@@ -859,8 +859,11 @@ object SpotifyPlayer {
     var duracaoMs = 0L
         private set
 
-    /** true enquanto a tela do Spotify está aparecendo (a SpotifyActivity liga e desliga). */
+    /** true enquanto a tela do Spotify está aparecendo (a SpotifyActivity ou o overlay da Home liga e desliga). */
     var telaAberta = false
+
+    /** true quando a WebView está anexada no overlay da HomeActivity (evita removeView no hospedar). */
+    var overlayAtivoNaHome = false
 
     /** Se não for nulo, o Spotify foi desligado pela VPS e este é o aviso para mostrar. */
     var desativadoMensagem: String? = null
@@ -988,6 +991,31 @@ object SpotifyPlayer {
         return wv
     }
 
+    /**
+     * Redimensiona a WebView dentro do overlay da HomeActivity sem nunca chamar removeView/addView.
+     * Isso elimina 100% do corte/pique de áudio na abertura e no fechamento do player.
+     */
+    fun expandirOuEncolherNoOverlay(wv: WebView, expandir: Boolean) {
+        val size = if (expandir) ViewGroup.LayoutParams.MATCH_PARENT else 1
+        val lp = wv.layoutParams
+        if (lp == null || lp.width != size || lp.height != size) {
+            wv.layoutParams = FrameLayout.LayoutParams(size, size)
+        }
+        wv.isFocusable = expandir
+        wv.isFocusableInTouchMode = expandir
+        wv.isClickable = expandir
+        wv.importantForAccessibility = if (expandir) {
+            View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+        } else {
+            View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }
+        if (expandir) {
+            wv.visibility = View.VISIBLE
+            wv.requestLayout()
+            wv.invalidate()
+        }
+    }
+
     /** Chamado depois de colocar a WebView na tela cheia: evita a tela preta ao voltar. */
     fun prepararParaTela(wv: WebView, forcarRedesenho: Boolean = false) {
         wv.visibility = View.VISIBLE
@@ -1036,6 +1064,7 @@ object SpotifyPlayer {
         }
         webView = null
         contextoTroca = null
+        overlayAtivoNaHome = false
         paginaPronta = false
         titulo = ""
         artista = ""
@@ -1343,8 +1372,10 @@ object SpotifyPlayer {
     private fun hospedar(activity: Activity) {
         val wv = webView ?: return
         if (activity is SpotifyActivity || activity is PlayerActivity) return
+        if (activity is HomeActivity && overlayAtivoNaHome) return
         val raiz = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
         if (wv.parent === raiz) return
+        overlayAtivoNaHome = false
         (wv.parent as? ViewGroup)?.removeView(wv)
         contextoTroca?.baseContext = activity
         // Quadradinho de 1 pixel, sem foco e sem toque: não atrapalha a tela nem o controle remoto da TV.
@@ -1357,6 +1388,7 @@ object SpotifyPlayer {
 
     private fun liberarSeEstiverNaTela(activity: Activity) {
         val wv = webView ?: return
+        if (activity is HomeActivity) overlayAtivoNaHome = false
         val raiz = activity.findViewById<ViewGroup>(android.R.id.content) ?: return
         if (wv.parent === raiz) {
             raiz.removeView(wv)
