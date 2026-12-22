@@ -991,15 +991,20 @@ object SpotifyPlayer {
     /** Chamado depois de colocar a WebView na tela cheia: evita a tela preta ao voltar. */
     fun prepararParaTela(wv: WebView, forcarRedesenho: Boolean = false) {
         wv.visibility = View.VISIBLE
-        wv.onResume()
-        wv.resumeTimers()
+        if (!tocando) {
+            wv.onResume()
+            wv.resumeTimers()
+        }
         wv.requestLayout()
         wv.invalidate()
-        wv.postDelayed({
-            wv.requestLayout()
-            wv.invalidate()
-            wv.evaluateJavascript("window.dispatchEvent(new Event('resize')); if (window.__vltvPreload) window.__vltvPreload();", null)
-        }, 250L)
+        if (!tocando) {
+            wv.postDelayed({
+                if (tocando) return@postDelayed
+                wv.requestLayout()
+                wv.invalidate()
+                wv.evaluateJavascript("window.dispatchEvent(new Event('resize')); if (window.__vltvPreload) window.__vltvPreload();", null)
+            }, 250L)
+        }
         // Segundo empurrão: ao desdobrar o aparelho a primeira tentativa às vezes chega cedo demais.
         // Só ao dobrar/desdobrar: trocar a visibilidade à toa ao voltar para o app fazia o som falhar.
         if (forcarRedesenho) {
