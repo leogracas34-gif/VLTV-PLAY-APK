@@ -265,6 +265,8 @@ object SpotifyPlayer {
             var st = document.createElement('style');
             st.textContent =
               '*{-webkit-tap-highlight-color:transparent!important} ' +
+              'ytmusic-nav-bar, ytmusic-app-layout[is-bauhaus-sidenav-enabled] #nav-bar-background, #nav-bar-background, .background-gradient { background: #030303 !important; background-color: #030303 !important; background-image: none !important; border: none !important; border-bottom: none !important; box-shadow: none !important; opacity: 1 !important; } ' +
+              'ytmusic-nav-bar::before, ytmusic-nav-bar::after { display: none !important; background: none !important; } ' +
               'ytmusic-guide-signin-promo-renderer{display:none!important;} ' +
               'button:focus,[role="button"]:focus,a:focus{outline:none!important} ' +
               'tp-yt-paper-icon-button:hover,yt-icon-button:hover{background:transparent!important} ' +
@@ -881,7 +883,8 @@ object SpotifyPlayer {
               '  --ytmusic-text-secondary: #B3B3B3 !important;' +
               '  --ytmusic-seekbar-color: #1DB954 !important;' +
               '}' +
-              'ytmusic-nav-bar { background: #121212 !important; border-bottom: none !important; }' +
+              'ytmusic-nav-bar, ytmusic-app-layout[is-bauhaus-sidenav-enabled] #nav-bar-background, #nav-bar-background, .background-gradient { background: #121212 !important; background-color: #121212 !important; background-image: none !important; border: none !important; border-bottom: none !important; box-shadow: none !important; opacity: 1 !important; }' +
+              'ytmusic-nav-bar::before, ytmusic-nav-bar::after { display: none !important; background: none !important; }' +
               'ytmusic-chip-cloud-chip-renderer a { background: #232323 !important; color: #FFFFFF !important; border-radius: 999px !important; }' +
               'ytmusic-chip-cloud-chip-renderer[is-selected] a { background: #1DB954 !important; color: #000000 !important; font-weight: 700 !important; }' +
               'ytmusic-two-row-item-renderer, ytmusic-responsive-list-item-renderer { border-radius: 8px !important; }' +
@@ -1223,7 +1226,7 @@ object SpotifyPlayer {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun configurar(wv: WebView) {
-        wv.setBackgroundColor(android.graphics.Color.parseColor("#0F0F0F"))
+        wv.setBackgroundColor(android.graphics.Color.parseColor("#030303"))
         val s = wv.settings
         s.javaScriptEnabled = true
         s.domStorageEnabled = true
