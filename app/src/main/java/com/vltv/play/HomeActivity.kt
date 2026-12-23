@@ -402,28 +402,28 @@ class HomeActivity : AppCompatActivity() {
             SyncManager.iniciarSyncPeriodica(applicationContext)
             atualizarConfigSelos()
 
-            // Pré-carrega o YouTube Music em segundo plano para a tela abrir instantaneamente
+                        // Pré-carrega o YouTube Music em segundo plano para a tela abrir instantaneamente
             window.decorView.postDelayed({
                 if (!isFinishing && !isDestroyed) {
                     SpotifyPlayer.preCarregar(this)
                 }
             }, 400L)
 
-
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
-    // ✅ Cria (se ainda não existir) o container de overlay e anexa a WebView UMA única vez.
-    // Ao abrir ou fechar, só redimensiona entre MATCH_PARENT e 1x1 — sem nunca chamar removeView.
+    // ✅ Cria (se ainda não existir) o container de overlay com o botão "Início" nativo fixo no topo
+    // e anexa a WebView UMA única vez. Ao abrir ou fechar, só redimensiona entre MATCH_PARENT e 1x1
+    // — sem nunca chamar removeView/addView (evita o picado de áudio).
     private fun garantirSpotifyOverlay(): Pair<FrameLayout, WebView>? {
         if (isFinishing || isDestroyed) return null
         val contentRoot = window.decorView.findViewById<ViewGroup>(android.R.id.content) ?: return null
         var overlay = spotifyOverlayContainer
         if (overlay == null) {
             overlay = FrameLayout(this).apply {
-                setBackgroundColor(Color.parseColor("#0F0F0F"))
+                setBackgroundColor(Color.parseColor(if (SpotifyPlayer.modoSpotify) "#121212" else "#0F0F0F"))
                 elevation = 100f
                 isClickable = false
                 isFocusable = false
@@ -432,13 +432,95 @@ class HomeActivity : AppCompatActivity() {
             contentRoot.addView(overlay, FrameLayout.LayoutParams(1, 1))
             spotifyOverlayContainer = overlay
         }
+
+        // Coluna fixa: barra superior (botão "Início") + WebView logo abaixo
+        var coluna = overlay.findViewWithTag<LinearLayout>("coluna_musica")
+        if (coluna == null) {
+            coluna = LinearLayout(this).apply {
+                tag = "coluna_musica"
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(Color.parseColor(if (SpotifyPlayer.modoSpotify) "#121212" else "#0F0F0F"))
+            }
+
+            val barraTopo = LinearLayout(this).apply {
+                tag = "barra_topo_musica"
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(16.dp, 8.dp, 16.dp, 8.dp)
+                setBackgroundColor(Color.parseColor(if (SpotifyPlayer.modoSpotify) "#121212" else "#0F0F0F"))
+            }
+
+            val btnInicio = TextView(this).apply {
+                tag = "btn_inicio_musica"
+                text = "Início"
+                setTextColor(Color.WHITE)
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                setPadding(20.dp, 8.dp, 20.dp, 8.dp)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                    cornerRadius = 24.dp.toFloat()
+                    setColor(
+                        if (SpotifyPlayer.modoSpotify) Color.parseColor("#1DB954")
+                        else Color.parseColor("#FF0033")
+                    )
+                }
+                setOnClickListener {
+                    SpotifyPlayer.recolherPlayerExpandido(comoVoltar = false) { fechou ->
+                        if (fechou) {
+                            postDelayed({ SpotifyPlayer.irPara(false) }, 200L)
+                        } else {
+                            SpotifyPlayer.irPara(false)
+                        }
+                    }
+                }
+            }
+
+            barraTopo.addView(btnInicio)
+            coluna.addView(
+                barraTopo,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            )
+            overlay.addView(
+                coluna,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            )
+        }
+
         val wv = SpotifyPlayer.atual() ?: SpotifyPlayer.obter(this)
-        if (wv.parent !== overlay) {
+        if (wv.parent !== coluna) {
             (wv.parent as? ViewGroup)?.removeView(wv)
-            overlay.addView(wv, FrameLayout.LayoutParams(1, 1))
+            coluna.addView(
+                wv,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    0,
+                    1f
+                )
+            )
         }
         SpotifyPlayer.overlayAtivoNaHome = true
         return Pair(overlay, wv)
+    }
+
+    private fun atualizarCorOverlayMusica() {
+        val overlay = spotifyOverlayContainer ?: return
+        val fundo = Color.parseColor(if (SpotifyPlayer.modoSpotify) "#121212" else "#0F0F0F")
+        overlay.setBackgroundColor(fundo)
+        overlay.findViewWithTag<View>("coluna_musica")?.setBackgroundColor(fundo)
+        overlay.findViewWithTag<View>("barra_topo_musica")?.setBackgroundColor(fundo)
+        overlay.findViewWithTag<TextView>("btn_inicio_musica")?.let { btn ->
+            (btn.background as? android.graphics.drawable.GradientDrawable)?.setColor(
+                if (SpotifyPlayer.modoSpotify) Color.parseColor("#1DB954")
+                else Color.parseColor("#FF0033")
+            )
+        }
     }
 
     private fun abrirSpotifyOverlay() {
@@ -451,7 +533,7 @@ class HomeActivity : AppCompatActivity() {
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         )
-        overlay.setBackgroundColor(Color.parseColor("#0F0F0F"))
+        atualizarCorOverlayMusica()
         overlay.isClickable = true
         overlay.isFocusable = true
         overlay.bringToFront()
@@ -459,10 +541,10 @@ class HomeActivity : AppCompatActivity() {
         afastarOverlayDasBarras(overlay)
 
         SpotifyPlayer.expandirOuEncolherNoOverlay(wv, true)
+        SpotifyPlayer.aplicarTemaSpotify()
     }
 
     // ✅ Mantém o YouTube Music abaixo da barra de status e acima dos botões do Android.
-    // Só compensa o que a área de conteúdo realmente invade, pra não sobrar espaço em dobro.
     private fun afastarOverlayDasBarras(overlay: FrameLayout) {
         val decor = window.decorView
         val barras = androidx.core.view.ViewCompat.getRootWindowInsets(decor)?.getInsets(
@@ -483,7 +565,7 @@ class HomeActivity : AppCompatActivity() {
 
         val overlay = spotifyOverlayContainer ?: return
         val wv = SpotifyPlayer.atual()
-        if (wv != null && wv.parent === overlay) {
+        if (wv != null && wv.parent === overlay.findViewWithTag<View>("coluna_musica")) {
             SpotifyPlayer.expandirOuEncolherNoOverlay(wv, false)
         }
         overlay.setPadding(0, 0, 0, 0)
@@ -494,15 +576,9 @@ class HomeActivity : AppCompatActivity() {
         overlay.requestLayout()
     }
 
-    // ✅ CORRIGIDO: o botão de Downloads no header flutuante (novo layout
-    // estilo Netflix) ficava embaixo da status bar, sobrepondo o relógio
-    // e a bateria — o headerLayout tinha altura fixa e nenhum respiro pra
-    // status bar. Agora empurramos o conteúdo do header pra baixo pela
-    // altura real da status bar do aparelho (varia por notch/furo de
-    // câmera) e aumentamos a altura do header na mesma medida, mantendo
-    // os 60dp visuais de antes abaixo da status bar.
     private fun ajustarHeaderParaStatusBar() {
         val header = binding.headerLayout ?: return
+
         val statusBarHeightPx = run {
             val id = resources.getIdentifier("status_bar_height", "dimen", "android")
             if (id > 0) resources.getDimensionPixelSize(id) else (24 * resources.displayMetrics.density).toInt()
