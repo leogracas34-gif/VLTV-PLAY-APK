@@ -423,7 +423,7 @@ class HomeActivity : AppCompatActivity() {
         var overlay = spotifyOverlayContainer
         if (overlay == null) {
             overlay = FrameLayout(this).apply {
-                setBackgroundColor(Color.parseColor(if (SpotifyPlayer.modoSpotify) "#121212" else "#0F0F0F"))
+                setBackgroundColor(Color.parseColor(if (SpotifyPlayer.modoSpotify) "#121212" else "#0F0F0"))
                 elevation = 100f
                 isClickable = false
                 isFocusable = false
@@ -439,7 +439,7 @@ class HomeActivity : AppCompatActivity() {
             coluna = LinearLayout(this).apply {
                 tag = "coluna_musica"
                 orientation = LinearLayout.VERTICAL
-                setBackgroundColor(Color.parseColor(if (SpotifyPlayer.modoSpotify) "#121212" else "#0F0F0F"))
+                setBackgroundColor(Color.parseColor(if (SpotifyPlayer.modoSpotify) "#121212" else "#030303"))
             }
 
             val barraTopo = LinearLayout(this).apply {
