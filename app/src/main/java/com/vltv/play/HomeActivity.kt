@@ -403,13 +403,10 @@ class HomeActivity : AppCompatActivity() {
             atualizarConfigSelos()
 
             // Pré-carrega o YouTube Music em segundo plano para a tela abrir instantaneamente
-            window.decorView.postDelayed({
                 if (!isFinishing && !isDestroyed) {
                     SpotifyPlayer.preCarregar(this)
                 }
-            }, 400L)
-
-        } catch (e: Exception) {
+            } catch (e: Exception) {
             e.printStackTrace()
         }
     }
