@@ -1056,10 +1056,22 @@ object SpotifyPlayer {
      * Isso elimina 100% do corte/pique de áudio na abertura e no fechamento do player.
      */
     fun expandirOuEncolherNoOverlay(wv: WebView, expandir: Boolean) {
-        val size = if (expandir) ViewGroup.LayoutParams.MATCH_PARENT else 1
         val lp = wv.layoutParams
-        if (lp == null || lp.width != size || lp.height != size) {
-            wv.layoutParams = FrameLayout.LayoutParams(size, size)
+        if (lp is android.widget.LinearLayout.LayoutParams) {
+            val w = if (expandir) ViewGroup.LayoutParams.MATCH_PARENT else 1
+            val h = if (expandir) 0 else 1
+            val weight = if (expandir) 1f else 0f
+            if (lp.width != w || lp.height != h || lp.weight != weight) {
+                lp.width = w
+                lp.height = h
+                lp.weight = weight
+                wv.layoutParams = lp
+            }
+        } else {
+            val size = if (expandir) ViewGroup.LayoutParams.MATCH_PARENT else 1
+            if (lp == null || lp.width != size || lp.height != size) {
+                wv.layoutParams = FrameLayout.LayoutParams(size, size)
+            }
         }
         wv.isFocusable = expandir
         wv.isFocusableInTouchMode = expandir
