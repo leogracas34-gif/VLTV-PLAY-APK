@@ -1233,7 +1233,7 @@ object SpotifyPlayer {
         s.javaScriptEnabled = true
         s.domStorageEnabled = true
         s.databaseEnabled = true
-        s.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+        s.cacheMode = android.webkit.WebSettings.LOAD_CACHE_ELSE_NETWORK
         s.mediaPlaybackRequiresUserGesture = false
         s.setSupportZoom(false)
         s.builtInZoomControls = false
