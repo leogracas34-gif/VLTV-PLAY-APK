@@ -266,7 +266,8 @@ object SpotifyPlayer {
             st.textContent =
               '*{-webkit-tap-highlight-color:transparent!important} ' +
               'ytmusic-nav-bar, ytmusic-app-layout[is-bauhaus-sidenav-enabled] #nav-bar-background, #nav-bar-background { background: #030303 !important; background-color: #030303 !important; background-image: none !important; border: none !important; border-bottom: none !important; box-shadow: none !important; opacity: 1 !important; } ' +
-              'ytmusic-player-bar { position: fixed !important; bottom: 0 !important; left: 0 !important; right: 0 !important; width: 100% !important; z-index: 9999 !important; } ' +
+              'ytmusic-player-bar { position: fixed !important; bottom: 0 !important; left: 0 !important; right: 0 !important; width: 100% !important; z-index: 9999 !important; transform: translateZ(0) !important; will-change: transform !important; } ' +
+              '.background-gradient, ytmusic-browse-response #header-background { transition-duration: 0.08s !important; transition-property: opacity, background-color, background-image !important; will-change: opacity, background-image !important; transform: translateZ(0) !important; } ' +
               'ytmusic-nav-bar::before, ytmusic-nav-bar::after { display: none !important; background: none !important; } ' +
               'ytmusic-guide-signin-promo-renderer{display:none!important;} ' +
               'button:focus,[role="button"]:focus,a:focus{outline:none!important} ' +
