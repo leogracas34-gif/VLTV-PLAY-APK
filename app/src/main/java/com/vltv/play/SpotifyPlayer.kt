@@ -273,7 +273,8 @@ object SpotifyPlayer {
               'video::-webkit-media-controls,video::-webkit-media-controls-overlay-play-button,video::-webkit-media-controls-panel,video::-webkit-media-controls-start-playback-button{display:none!important;-webkit-appearance:none!important;opacity:0!important;} ' +
               '.ytp-large-play-button,.ytp-spinner,.ytp-cued-thumbnail-overlay,.ytp-ad-player-overlay,.ytp-ad-image-overlay{display:none!important;} ' +
               'ytmusic-player-bar tp-yt-paper-icon-button,ytmusic-player-page tp-yt-paper-icon-button,ytmusic-player-bar yt-icon-button,ytmusic-player-page yt-icon-button,ytmusic-player-bar button,ytmusic-player-page button{border-radius:50%!important;} ' +
-              'tp-yt-paper-icon-button:focus,yt-icon-button:focus,ytmusic-player-bar button:focus,ytmusic-player-page button:focus{outline:none!important;box-shadow:none!important;}';
+              'tp-yt-paper-icon-button:focus,yt-icon-button:focus,ytmusic-player-bar button:focus,ytmusic-player-page button:focus{outline:none!important;box-shadow:none!important;} ' +
+              'ytmusic-player-page .collapse-button, ytmusic-player-page tp-yt-paper-icon-button[aria-label*="Fechar" i], ytmusic-player-page tp-yt-paper-icon-button[aria-label*="Minimizar" i], ytmusic-player-page tp-yt-paper-icon-button[aria-label*="Recolher" i] { min-width: 48px !important; min-height: 48px !important; padding: 10px !important; }';
             (document.head || document.documentElement).appendChild(st);
           } catch (w) {}
           // MINI PLAYER (YouTube Music): tocar no nome da música/artista abria a página do artista.
@@ -660,10 +661,8 @@ object SpotifyPlayer {
         wv.evaluateJavascript(JS_FECHAR_PLAYER) { r ->
             var fechou = (r ?: "").contains("fechou")
             if (comoVoltar && fechou) {
-                // Segurança: se "fechou" de novo em menos de 2,5 s, o player não fechou de verdade;
-                // deixa o voltar seguir para a tela anterior (nunca prende o usuário na música).
                 val agora = System.currentTimeMillis()
-                if (agora - ultimoFechou < 2500L) fechou = false
+                if (agora - ultimoFechou < 600L) fechou = false
                 ultimoFechou = if (fechou) agora else 0L
             }
             aoTerminar(fechou)
@@ -842,6 +841,67 @@ object SpotifyPlayer {
         private set
     var modoPc = false
         private set
+
+    /** true = casca visual do Spotify por cima do motor de áudio do YouTube Music. */
+    var modoSpotify = false
+        private set
+
+    fun definirModoSpotify(ativo: Boolean) {
+        if (modoSpotify == ativo) return
+        modoSpotify = ativo
+        aplicarTemaSpotify()
+    }
+
+    private val JS_TEMA_SPOTIFY = """
+        (function(ativo){
+          try {
+            var id = 'vltv-spotify-skin';
+            var existente = document.getElementById(id);
+            if (!ativo) {
+              if (existente) existente.remove();
+              return;
+            }
+            if (!existente) {
+              existente = document.createElement('style');
+              existente.id = id;
+              (document.head || document.documentElement).appendChild(existente);
+            }
+            existente.textContent =
+              'html, body, ytmusic-app, ytmusic-app-layout, ytmusic-browse-response, ytmusic-search-page, ytmusic-player-page {' +
+              '  background: #121212 !important;' +
+              '  background-color: #121212 !important;' +
+              '  --ytmusic-background: #121212 !important;' +
+              '  --ytmusic-brand-background-solid: #121212 !important;' +
+              '  --ytmusic-brand-background-primary: #121212 !important;' +
+              '  --ytmusic-general-background-a: #121212 !important;' +
+              '  --ytmusic-general-background-b: #181818 !important;' +
+              '  --ytmusic-general-background-c: #282828 !important;' +
+              '  --ytmusic-color-white1: #FFFFFF !important;' +
+              '  --ytmusic-text-primary: #FFFFFF !important;' +
+              '  --ytmusic-text-secondary: #B3B3B3 !important;' +
+              '  --ytmusic-seekbar-color: #1DB954 !important;' +
+              '}' +
+              'ytmusic-nav-bar { background: #121212 !important; border-bottom: none !important; }' +
+              'ytmusic-chip-cloud-chip-renderer a { background: #232323 !important; color: #FFFFFF !important; border-radius: 999px !important; }' +
+              'ytmusic-chip-cloud-chip-renderer[is-selected] a { background: #1DB954 !important; color: #000000 !important; font-weight: 700 !important; }' +
+              'ytmusic-two-row-item-renderer, ytmusic-responsive-list-item-renderer { border-radius: 8px !important; }' +
+              'ytmusic-two-row-item-renderer { background: #181818 !important; padding: 8px !important; }' +
+              'ytmusic-player-bar { background: #282828 !important; border-radius: 10px 10px 0 0 !important; }' +
+              '#play-pause-button, .play-pause-button, ytmusic-play-button-renderer#play-button {' +
+              '  --ytmusic-play-button-background-color: #1DB954 !important;' +
+              '  --ytmusic-play-button-icon-color: #000000 !important;' +
+              '}' +
+              '#progress-bar, tp-yt-paper-slider#progress-bar {' +
+              '  --paper-slider-active-color: #1DB954 !important;' +
+              '  --paper-slider-knob-color: #1DB954 !important;' +
+              '}';
+          } catch (e) {}
+        })(""".trimIndent()
+
+    fun aplicarTemaSpotify() {
+        val wv = webView ?: return
+        wv.evaluateJavascript("$JS_TEMA_SPOTIFY$modoSpotify)", null)
+    }
 
     /** Posição e duração da música em milissegundos (0 = não sei). Alimenta a barra de progresso. */
     var posicaoMs = 0L
@@ -1234,6 +1294,7 @@ object SpotifyPlayer {
                     """.trimIndent(),
                     null
                 )
+                aplicarTemaSpotify()
                 paginaPronta = true
                 aoCarregarPagina?.invoke(true)
             }
