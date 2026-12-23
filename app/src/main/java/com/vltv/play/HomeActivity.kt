@@ -3177,7 +3177,11 @@ class HomeActivity : AppCompatActivity() {
                 // "?_=" evita resposta velha guardada em cache no caminho.
                 // device_id: a VPS reconhece aparelhos de teste cadastrados no painel (veem tudo ligado).
                 val idAparelho = try { java.net.URLEncoder.encode(LicencaManager.deviceId(applicationContext), "UTF-8") } catch (e: Exception) { "" }
-                val bruto = fetchUrlComTimeout("$URL_BASE_VPS/lg/config?_=$agora" + (if (idAparelho.isNotEmpty()) "&device_id=$idAparelho" else ""), 6000)
+                // login: a VPS também libera botões pelo login cadastrado em "acessos liberados" (a senha não é enviada).
+                val login = URLEncoder.encode(prefs.getString("username", "")?.trim() ?: "", "UTF-8")
+                val bruto = fetchUrlComTimeout("$URL_BASE_VPS/lg/config?_=$agora" +
+                    (if (idAparelho.isNotEmpty()) "&device_id=$idAparelho" else "") +
+                    (if (login.isNotEmpty()) "&login=$login" else ""), 6000)
                 val json = JSONObject(bruto)
                 prefs.edit().putString(PREF_DESTAQUE_JSON, bruto).apply()
                 withContext(Dispatchers.Main) {
@@ -3620,6 +3624,8 @@ class HomeActivity : AppCompatActivity() {
     private fun setupClicks() {
         // ✅ TESTE: atalho do Spotify (uso próprio) — só existe no layout do celular em pé.
         // Se a VPS desligou o Spotify (spotify_ativo = false), mostra a mensagem do painel em vez de abrir.
+        // Começa escondido: só aparece depois que a resposta da VPS (ou a última guardada) liberar este aparelho/login.
+        binding.cardSpotifyHome?.visibility = View.GONE
         binding.cardSpotifyHome?.setOnClickListener {
             val aviso = SpotifyPlayer.desativadoMensagem
             if (aviso != null) {
