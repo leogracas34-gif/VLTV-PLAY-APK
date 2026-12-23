@@ -423,7 +423,7 @@ class HomeActivity : AppCompatActivity() {
         var overlay = spotifyOverlayContainer
         if (overlay == null) {
             overlay = FrameLayout(this).apply {
-                setBackgroundColor(Color.parseColor(if (SpotifyPlayer.modoSpotify) "#121212" else "#0F0F0"))
+                setBackgroundColor(Color.parseColor(if (SpotifyPlayer.modoSpotify) "#121212" else "#030303"))
                 elevation = 100f
                 isClickable = false
                 isFocusable = false
@@ -447,7 +447,7 @@ class HomeActivity : AppCompatActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(16.dp, 8.dp, 16.dp, 8.dp)
-                setBackgroundColor(Color.parseColor(if (SpotifyPlayer.modoSpotify) "#121212" else "#0F0F0F"))
+                setBackgroundColor(Color.parseColor(if (SpotifyPlayer.modoSpotify) "#121212" else "#030303"))
             }
 
             val btnInicio = TextView(this).apply {
@@ -511,7 +511,7 @@ class HomeActivity : AppCompatActivity() {
 
     private fun atualizarCorOverlayMusica() {
         val overlay = spotifyOverlayContainer ?: return
-        val fundo = Color.parseColor(if (SpotifyPlayer.modoSpotify) "#121212" else "#0F0F0F")
+        val fundo = Color.parseColor(if (SpotifyPlayer.modoSpotify) "#121212" else "#030303")
         overlay.setBackgroundColor(fundo)
         overlay.findViewWithTag<View>("coluna_musica")?.setBackgroundColor(fundo)
         overlay.findViewWithTag<View>("barra_topo_musica")?.setBackgroundColor(fundo)
