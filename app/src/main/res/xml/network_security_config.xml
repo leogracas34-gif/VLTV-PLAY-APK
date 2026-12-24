@@ -9,4 +9,8 @@
     <domain-config cleartextTrafficPermitted="false">
         <domain includeSubdomains="true">vltvplay.tech</domain>
     </domain-config>
+    <!-- Exceção: o painel aceita HTTP e HTTPS. A regra mais específica vence a de cima. -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">painel.vltvplay.tech</domain>
+    </domain-config>
 </network-security-config>
