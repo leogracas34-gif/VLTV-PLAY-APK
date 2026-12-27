@@ -518,6 +518,36 @@ class ProfilesActivity : AppCompatActivity() {
     // PERFIS
     // ══════════════════════════════════════════════════════════════
 
+    // Lê o catálogo aos poucos e para no limite, sem carregar o arquivo inteiro na memória.
+    private fun lerPrimeirosItens(url: String, limite: Int): List<JSONObject> {
+        val conexao = URL(url).openConnection() as java.net.HttpURLConnection
+        conexao.connectTimeout = 15000
+        conexao.readTimeout = 60000
+        try {
+            android.util.JsonReader(conexao.inputStream.bufferedReader()).use { leitor ->
+                val itens = mutableListOf<JSONObject>()
+                leitor.beginArray()
+                while (itens.size < limite && leitor.hasNext()) {
+                    val item = JSONObject()
+                    leitor.beginObject()
+                    while (leitor.hasNext()) {
+                        val chave = leitor.nextName()
+                        when (leitor.peek()) {
+                            android.util.JsonToken.STRING,
+                            android.util.JsonToken.NUMBER -> item.put(chave, leitor.nextString())
+                            else -> leitor.skipValue()
+                        }
+                    }
+                    leitor.endObject()
+                    itens.add(item)
+                }
+                return itens
+            }
+        } finally {
+            conexao.disconnect()
+        }
+    }
+
     private fun iniciarPreCarregamentoEmBackground() {
         val prefs = getSharedPreferences("vltv_prefs", Context.MODE_PRIVATE)
         val dns   = prefs.getString("dns",      null) ?: return
@@ -533,10 +563,9 @@ class ProfilesActivity : AppCompatActivity() {
                 if (!base.endsWith("/")) base += "/"
 
                 try {
-                    val arr   = org.json.JSONArray(URL("${base}player_api.php?username=$user&password=$pass&action=get_vod_streams").readText())
+                    val itens = lerPrimeirosItens("${base}player_api.php?username=$user&password=$pass&action=get_vod_streams", 50)
                     val batch = mutableListOf<VodEntity>()
-                    for (i in 0 until minOf(50, arr.length())) {
-                        val o = arr.getJSONObject(i)
+                    for (o in itens) {
                         batch.add(VodEntity(stream_id=o.optInt("stream_id"), name=o.optString("name"),
                             title=o.optString("name"), stream_icon=o.optString("stream_icon"),
                             container_extension=o.optString("container_extension"),
@@ -547,10 +576,9 @@ class ProfilesActivity : AppCompatActivity() {
                 } catch (e: Exception) { }
 
                 try {
-                    val arr   = org.json.JSONArray(URL("${base}player_api.php?username=$user&password=$pass&action=get_series").readText())
+                    val itens = lerPrimeirosItens("${base}player_api.php?username=$user&password=$pass&action=get_series", 50)
                     val batch = mutableListOf<SeriesEntity>()
-                    for (i in 0 until minOf(50, arr.length())) {
-                        val o = arr.getJSONObject(i)
+                    for (o in itens) {
                         batch.add(SeriesEntity(series_id=o.optInt("series_id"), name=o.optString("name"),
                             cover=o.optString("cover"), rating=o.optString("rating"),
                             category_id=o.optString("category_id"), last_modified=o.optLong("last_modified")))

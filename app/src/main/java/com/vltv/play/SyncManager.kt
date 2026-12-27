@@ -913,23 +913,47 @@ object SyncManager {
         h.top10FilmesBrasilRank.isNotEmpty() || h.top10SeriesBrasilRank.isNotEmpty() ||
         h.novidadeFilmesData.isNotEmpty() || h.novidadeSeriesData.isNotEmpty()
 
-    private fun baixarJsonXtream(dns: String, user: String, pass: String, action: String, categoriaId: String? = null): String {
+    // Converte direto da rede, sem montar antes o arquivo inteiro como texto na memória.
+    private fun buscarArrayXtream(dns: String, user: String, pass: String, action: String, categoriaId: String? = null): JSONArray {
         val base = dns.trim().removeSuffix("/")
         val builder = "$base/player_api.php".toHttpUrl().newBuilder()
             .addQueryParameter("username", user)
             .addQueryParameter("password", pass)
             .addQueryParameter("action", action)
         if (categoriaId != null) builder.addQueryParameter("category_id", categoriaId)
-        val url = builder.build()
-        val request = Request.Builder().url(url).build()
+        val request = Request.Builder().url(builder.build()).build()
         clienteXtream.newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} em $action")
-            return response.body?.string().orEmpty()
+            val corpo = response.body ?: throw IOException("Resposta vazia em $action")
+            android.util.JsonReader(corpo.charStream()).use { leitor ->
+                return lerArray(leitor)
+            }
         }
     }
 
-    private fun buscarArrayXtream(dns: String, user: String, pass: String, action: String, categoriaId: String? = null): JSONArray {
-        return JSONArray(baixarJsonXtream(dns, user, pass, action, categoriaId))
+    private fun lerArray(leitor: android.util.JsonReader): JSONArray {
+        val array = JSONArray()
+        leitor.beginArray()
+        while (leitor.hasNext()) array.put(lerValor(leitor))
+        leitor.endArray()
+        return array
+    }
+
+    private fun lerValor(leitor: android.util.JsonReader): Any = when (leitor.peek()) {
+        android.util.JsonToken.BEGIN_ARRAY -> lerArray(leitor)
+        android.util.JsonToken.BEGIN_OBJECT -> {
+            val objeto = JSONObject()
+            leitor.beginObject()
+            while (leitor.hasNext()) objeto.put(leitor.nextName(), lerValor(leitor))
+            leitor.endObject()
+            objeto
+        }
+        android.util.JsonToken.BOOLEAN -> leitor.nextBoolean()
+        android.util.JsonToken.NULL -> {
+            leitor.nextNull()
+            JSONObject.NULL
+        }
+        else -> leitor.nextString()
     }
 
     // ✅ NOVO — helpers de leitura "JSON tem prioridade, existente é
