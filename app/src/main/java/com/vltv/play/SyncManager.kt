@@ -1108,22 +1108,36 @@ object SyncManager {
     // ── LIVE ───────────────────────────────────────────────────────────────
     // Continua vindo sempre do Xtream — o backend não guarda canais ao vivo.
     private suspend fun sincronizarLive(db: AppDatabase, dns: String, user: String, pass: String) = withContext(Dispatchers.IO) {
-        val liveArray = buscarArrayXtream(dns, user, pass, "get_live_streams")
-        val liveBatch = mutableListOf<LiveStreamEntity>()
-        for (i in 0 until liveArray.length()) {
-            val obj = liveArray.getJSONObject(i)
-            liveBatch.add(LiveStreamEntity(
-                stream_id = obj.optInt("stream_id"),
-                name = obj.optString("name"),
-                stream_icon = obj.optString("stream_icon"),
-                epg_channel_id = obj.optString("epg_channel_id"),
-                category_id = obj.optString("category_id")
-            ))
-            if (liveBatch.size >= 200) {
-                db.streamDao().insertLiveStreams(liveBatch)
-                liveBatch.clear()
+        // MEMÓRIA: lê um canal por vez direto da rede e grava em lotes de 200. Antes a lista inteira
+        // virava um JSONArray na memória, o que derrubava o app com listas gigantes numa categoria só.
+        val url = "${dns.trim().removeSuffix("/")}/player_api.php".toHttpUrl().newBuilder()
+            .addQueryParameter("username", user)
+            .addQueryParameter("password", pass)
+            .addQueryParameter("action", "get_live_streams")
+            .build()
+        clienteXtream.newCall(Request.Builder().url(url).build()).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("HTTP ${response.code} em get_live_streams")
+            val corpo = response.body ?: throw IOException("Resposta vazia em get_live_streams")
+            android.util.JsonReader(corpo.charStream()).use { leitor ->
+                val liveBatch = mutableListOf<LiveStreamEntity>()
+                leitor.beginArray()
+                while (leitor.hasNext()) {
+                    val obj = lerValor(leitor) as JSONObject
+                    liveBatch.add(LiveStreamEntity(
+                        stream_id = obj.optInt("stream_id"),
+                        name = obj.optString("name"),
+                        stream_icon = obj.optString("stream_icon"),
+                        epg_channel_id = obj.optString("epg_channel_id"),
+                        category_id = obj.optString("category_id")
+                    ))
+                    if (liveBatch.size >= 200) {
+                        db.streamDao().insertLiveStreams(liveBatch)
+                        liveBatch.clear()
+                    }
+                }
+                leitor.endArray()
+                if (liveBatch.isNotEmpty()) db.streamDao().insertLiveStreams(liveBatch)
             }
         }
-        if (liveBatch.isNotEmpty()) db.streamDao().insertLiveStreams(liveBatch)
     }
 }

@@ -819,7 +819,9 @@ class LiveTvActivity : AppCompatActivity() {
 
         // ✅ agenda a busca única (bulk) de todos os canais, com atraso
         // de segurança — ver comentário da declaração de bulkFetchCall.
-        agendarBulkFetchDeCanais()
+        // MEMÓRIA: busca de TODOS os canais desligada. Com listas gigantes ela estourava a memória
+        // com o canal tocando. Cada categoria é baixada quando o usuário abre.
+        // agendarBulkFetchDeCanais()
     }
 
     private var removerOuvinteTroca: (() -> Unit)? = null
@@ -961,6 +963,8 @@ class LiveTvActivity : AppCompatActivity() {
                 progressBar.visibility = View.GONE
                 if (response.isSuccessful && response.body() != null) {
                     val canais = response.body()!!
+                    // MEMÓRIA: categoria gigante não convive com as outras no cache
+                    if (canais.size > 1500) channelsCache.clear()
                     channelsCache[catIdStr] = canais
                     categoriaEmCarregamento = null
                     tentativasCanais = 0
