@@ -51,6 +51,11 @@ object SpotifyPlayer {
 
     private const val URL_INICIAL = "https://music.youtube.com"
 
+    // TESTE: se a música/vídeo ainda travar ou der "Algo deu errado" depois destas correções, mude para false,
+    // compile e teste de novo. O YouTube detecta bloqueio de anúncio (propaganda removida da resposta, pulo forçado
+    // do anúncio, pedidos de anúncio bloqueados) e responde travando a reprodução ou dando erro.
+    private const val BLOQUEAR_ANUNCIOS = true
+
     private val DOMINIOS_BLOQUEADOS = listOf(
         "doubleclick.net",
         "googlesyndication.com",
@@ -66,6 +71,7 @@ object SpotifyPlayer {
     )
 
     private fun ehAnuncio(url: String): Boolean {
+        if (!BLOQUEAR_ANUNCIOS) return false
         val u = url.lowercase()
         return DOMINIOS_BLOQUEADOS.any { u.contains(it) }
     }
@@ -96,6 +102,7 @@ object SpotifyPlayer {
         (function(){
           if (window.__vltv) return;
           var V = window.__vltv = { els: [], h: {}, meta: null };
+          var BLOQ = ${BLOQUEAR_ANUNCIOS};
           function reg(e){
             if (!e) return;
             if (V.els.indexOf(e) < 0) { V.els.push(e); if (V.els.length > 30) V.els.shift(); }
@@ -138,6 +145,7 @@ object SpotifyPlayer {
           } catch (bgErr) {}
           // INTERCEPTAÇÃO LEVE DE ANÚNCIOS: só altera o JSON se realmente houver anúncio.
           try {
+            if (!BLOQ) throw 'sem-bloqueio';
             var AD_KEYS = ['adPlacements', 'playerAds', 'adSlots', 'adBreakHeartbeatParams'];
             function limparAnuncios(obj){
               if (!obj || typeof obj !== 'object') return false;
@@ -417,11 +425,12 @@ object SpotifyPlayer {
                 }
               } catch (ge) {}
             };
-            setInterval(ocultarGuia, 400);
-            setInterval(ocultarMenu, 300);
+            setInterval(ocultarGuia, 1000);
+            setInterval(ocultarMenu, 500);
           } catch (topoErr) {}
           // INIBIDOR DE TELA CINZA / ANÚNCIO AO PASSAR FAIXAS (YouTube Music)
           try {
+            if (!BLOQ) throw 'sem-bloqueio';
             var adLoop = function() {
               try {
                 var player = document.querySelector('.html5-video-player');
@@ -448,6 +457,65 @@ object SpotifyPlayer {
             };
             setInterval(adLoop, 800);
           } catch (adErr) {}
+          // VIGIA DE TRAVAMENTO E DE ERRO: faz sozinho o que você fazia na mão (voltar uns segundos e dar play).
+          //  - música parada no "carregando" por mais de 7 s: volta 2 s; depois pausa/toca; depois pula a faixa
+          //  - mensagem "Algo deu errado": recarrega a faixa uma vez; se repetir, pula para a próxima
+          try {
+            var W = { vid: '', t: -1, desde: Date.now(), n: 0, erroDesde: 0 };
+            var temMsgErro = function(){
+              var pl = document.querySelector('ytmusic-player, #player, ytmusic-player-page');
+              var e = document.querySelector('yt-player-error-message-renderer, .ytp-error');
+              if (e && e.getClientRects().length > 0) return true;
+              if (!pl) return false;
+              var tx = (pl.innerText || '').toLowerCase();
+              return tx.indexOf('algo deu errado') >= 0 || tx.indexOf('something went wrong') >= 0;
+            };
+            var pularFaixa = function(){
+              try {
+                if (V.h && V.h.nexttrack) { V.h.nexttrack(); return; }
+                var b = document.querySelector('.next-button, ytmusic-player-bar tp-yt-paper-icon-button.next-button');
+                if (b) b.click();
+              } catch (e) {}
+            };
+            setInterval(function(){
+              try {
+                var v = document.querySelector('video');
+                if (!v) return;
+                var agora = Date.now();
+                var m = /[?&]v=([^&]+)/.exec(location.href);
+                var vid = m ? m[1] : '';
+                if (vid !== W.vid) { W.vid = vid; W.n = 0; W.erroDesde = 0; W.t = -1; W.desde = agora; }
+                // 1) mensagem de erro
+                if (temMsgErro()) {
+                  if (!W.erroDesde) W.erroDesde = agora;
+                  if (agora - W.erroDesde > 3000) {
+                    W.erroDesde = 0;
+                    var chave = 'vltv_rl_' + vid;
+                    var ult = 0;
+                    try { ult = parseInt(sessionStorage.getItem(chave) || '0', 10); } catch (e1) {}
+                    if (vid && (!ult || agora - ult > 120000)) {
+                      try { sessionStorage.setItem(chave, String(agora)); } catch (e2) {}
+                      location.reload();
+                    } else {
+                      pularFaixa();
+                    }
+                  }
+                  return;
+                }
+                W.erroDesde = 0;
+                // 2) parada no meio da música (não está pausada, mas o tempo não anda)
+                var parado = !v.paused && !v.ended && v.readyState < 4 && Math.abs(v.currentTime - W.t) < 0.05;
+                if (!parado) { W.t = v.currentTime; W.desde = agora; if (!v.paused && v.currentTime > 1) W.n = 0; return; }
+                if (agora - W.desde > 7000) {
+                  W.desde = agora;
+                  W.n++;
+                  if (W.n === 1) { v.currentTime = Math.max(0, v.currentTime - 2); v.play(); }
+                  else if (W.n === 2) { v.pause(); v.play(); }
+                  else if (W.n === 3) { pularFaixa(); }
+                }
+              } catch (eV) {}
+            }, 1500);
+          } catch (vigErr) {}
         })()
     """.trimIndent()
 
@@ -1016,6 +1084,28 @@ object SpotifyPlayer {
         hospedar(activity)
     }
 
+    private const val PREF_ULTIMA_LIMPEZA = "ultima_limpeza_cache"
+    private const val INTERVALO_LIMPEZA_MS = 24L * 60L * 60L * 1000L
+
+    /**
+     * Limpa só o CACHE (arquivos velhos do YouTube) no máximo 1 vez a cada 24 horas.
+     * Cookies e login ficam intactos. Roda só quando a WebView acabou de ser criada (nada tocando).
+     */
+    private fun limparCacheVelho(wv: WebView, app: Application) {
+        try {
+            if (tocando) return
+            val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val agora = System.currentTimeMillis()
+            val ultima = prefs.getLong(PREF_ULTIMA_LIMPEZA, 0L)
+            if (agora - ultima < INTERVALO_LIMPEZA_MS) return
+            wv.clearCache(true)
+            prefs.edit().putLong(PREF_ULTIMA_LIMPEZA, agora).apply()
+            log("cache velho limpo")
+        } catch (e: Exception) {
+            log("limpeza de cache: erro " + e.message)
+        }
+    }
+
     /**
      * Devolve a WebView do Spotify (cria na primeira vez). Quem chama precisa colocá-la na tela.
      * Ela é tirada de onde estivesse (inclusive do quadradinho de 1 pixel).
@@ -1038,6 +1128,7 @@ object SpotifyPlayer {
             configurar(wv)
             instalarGanchoNoInicio(wv)
             webView = wv
+            limparCacheVelho(wv, app)
 
             registrarMonitorDeTelas(app)
             SpotifyService.iniciar(app)
@@ -1233,7 +1324,8 @@ object SpotifyPlayer {
         s.javaScriptEnabled = true
         s.domStorageEnabled = true
         s.databaseEnabled = true
-        s.cacheMode = android.webkit.WebSettings.LOAD_CACHE_ELSE_NETWORK
+        // LOAD_CACHE_ELSE_NETWORK servia pedaços/arquivos velhos do YouTube (até vencidos), causando "Algo deu errado" e paradas.
+        s.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
         s.mediaPlaybackRequiresUserGesture = false
         s.setSupportZoom(false)
         s.builtInZoomControls = false

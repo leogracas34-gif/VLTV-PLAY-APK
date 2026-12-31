@@ -133,6 +133,25 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
     // player ou travamento) o app repete o MESMO endereço na hora (o gateway manda para um DNS que
     // funciona) e só troca de extensão se falhar de novo. Filme/série voltam do ponto onde estavam.
     private var jaTocouNestaUrl = false
+
+    // Filme/série: enquanto não começou a rodar, os botões do player (e o título/aspecto) ficam escondidos,
+    // para a bolinha de carregamento aparecer sozinha. Volta a false a cada novo player (troca de servidor/tentativa).
+    private var controlesLiberados = false
+
+    private fun segurarControlesEnquantoCarrega() {
+        if (streamType == "live") return
+        controlesLiberados = false
+        playerView.controllerAutoShow = false
+        playerView.hideController()
+        topBar.visibility = View.GONE
+        btnAspect.visibility = View.GONE
+    }
+
+    private fun liberarControlesDoPlayer() {
+        controlesLiberados = true
+        playerView.controllerAutoShow = true
+        btnAspect.visibility = View.VISIBLE
+    }
     private var falhasMesmaExt = 0
     private var tentativasSeguidas = 0
     private var religarPendente = false
@@ -464,10 +483,7 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
 
         // Filme/série começando: os botões do player ficam escondidos enquanto carrega, para o carregando
         // aparecer limpo no meio da tela. Eles voltam sozinhos ao tocar na tela ou apertar OK no controle.
-        if (streamType != "live") {
-            playerView.controllerAutoShow = false
-            playerView.hideController()
-        }
+        segurarControlesEnquantoCarrega()
         startPositionMs = intent.getLongExtra("start_position_ms", 0L)
         nextStreamId    = intent.getIntExtra("next_stream_id", 0)
         nextChannelName = intent.getStringExtra("next_channel_name")
@@ -552,7 +568,13 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
 
         playerView.setControllerVisibilityListener(
             PlayerView.ControllerVisibilityListener { visibility ->
-                topBar.visibility = visibility
+                if (streamType != "live" && !controlesLiberados && visibility == View.VISIBLE) {
+                    // Ainda carregando (toque na tela, OK do controle ou troca de player): não mostra nada.
+                    playerView.hideController()
+                    topBar.visibility = View.GONE
+                } else {
+                    topBar.visibility = visibility
+                }
             }
         )
 
@@ -1196,6 +1218,7 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
             activePlayer = player
 
             playerView.player = player
+            segurarControlesEnquantoCarrega()
 
             try {
                 val mediaItem = MediaItem.fromUri(Uri.parse(urlOriginal))
@@ -1216,7 +1239,7 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
                         when (state) {
                             Player.STATE_READY     -> {
                                 loading.visibility = View.GONE
-                                playerView.controllerAutoShow = true
+                                liberarControlesDoPlayer()
                                 // ✅ NOVO: assim que o player fica pronto,
                                 // dispara a pré-geração das miniaturas em
                                 // segundo plano (uma vez só).
@@ -1334,6 +1357,7 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
         activePlayer = player
 
         playerView.player = player
+        segurarControlesEnquantoCarrega()
 
         try {
             val mediaItem = MediaItem.fromUri(Uri.parse(url))
@@ -1355,7 +1379,7 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
                 when (state) {
                     Player.STATE_READY     -> {
                         loading.visibility = View.GONE
-                        playerView.controllerAutoShow = true
+                        liberarControlesDoPlayer()
                         jaTocouNestaUrl = true
                         falhasMesmaExt = 0
                         tentativasSeguidas = 0
