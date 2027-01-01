@@ -142,13 +142,15 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
         if (streamType == "live") return
         controlesLiberados = false
         playerView.controllerAutoShow = false
-        playerView.hideController()
+        // Controle totalmente desligado enquanto carrega: toque, arrasto ou OK não fazem nada aparecer (sem piscar).
+        playerView.useController = false
         topBar.visibility = View.GONE
         btnAspect.visibility = View.GONE
     }
 
     private fun liberarControlesDoPlayer() {
         controlesLiberados = true
+        playerView.useController = true
         playerView.controllerAutoShow = true
         btnAspect.visibility = View.VISIBLE
     }
@@ -568,13 +570,7 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
 
         playerView.setControllerVisibilityListener(
             PlayerView.ControllerVisibilityListener { visibility ->
-                if (streamType != "live" && !controlesLiberados && visibility == View.VISIBLE) {
-                    // Ainda carregando (toque na tela, OK do controle ou troca de player): não mostra nada.
-                    playerView.hideController()
-                    topBar.visibility = View.GONE
-                } else {
-                    topBar.visibility = visibility
-                }
+                topBar.visibility = if (streamType != "live" && !controlesLiberados) View.GONE else visibility
             }
         )
 
@@ -921,7 +917,7 @@ class PlayerActivity : AppCompatActivity(), DescansoAware {
             tvSeasonEndWarning.visibility = View.GONE
             thumbnailPreviewContainer.visibility = View.GONE
         } else {
-            playerView.useController = true
+            playerView.useController = streamType == "live" || controlesLiberados
             topBar.visibility = if (playerView.isControllerFullyVisible) View.VISIBLE else View.GONE
         }
     }
