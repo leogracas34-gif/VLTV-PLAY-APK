@@ -143,6 +143,14 @@ object SpotifyPlayer {
             window.addEventListener('visibilitychange', function(e){ e.stopImmediatePropagation(); }, true);
             window.addEventListener('blur', function(e){ e.stopImmediatePropagation(); }, true);
           } catch (bgErr) {}
+          // NÃO SEGURAR A TELA LIGADA: o site não pode pedir "wake lock" de tela (a tela segue a configuração do celular).
+          try {
+            if (navigator.wakeLock && navigator.wakeLock.request) {
+              navigator.wakeLock.request = function(){
+                return Promise.reject(new DOMException('wake lock desativado', 'NotAllowedError'));
+              };
+            }
+          } catch (wlErr) {}
           // INTERCEPTAÇÃO LEVE DE ANÚNCIOS: só altera o JSON se realmente houver anúncio.
           try {
             if (!BLOQ) throw 'sem-bloqueio';
@@ -1624,5 +1632,12 @@ object SpotifyPlayer {
 private class WebViewSempreVisivel(context: Context) : WebView(context) {
     override fun onWindowVisibilityChanged(visibility: Int) {
         super.onWindowVisibilityChanged(View.VISIBLE)
+    }
+
+    // Quando há vídeo tocando, a WebView pede "manter a tela ligada" sozinha (o YouTube Music usa um elemento
+    // de vídeo até para tocar só música). Aqui esse pedido é ignorado: a tela segue a configuração normal do
+    // celular (apaga/bloqueia no tempo definido), e a música continua tocando.
+    override fun setKeepScreenOn(keepScreenOn: Boolean) {
+        super.setKeepScreenOn(false)
     }
 }

@@ -43,6 +43,8 @@ class SpotifyActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Garante que esta tela nunca segure a tela ligada: segue a configuração normal do celular.
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         // Desligado pela VPS (ex.: "Spotify em atualização"): não abre, nem pela notificação.
         SpotifyPlayer.desativadoMensagem?.let { aviso ->
